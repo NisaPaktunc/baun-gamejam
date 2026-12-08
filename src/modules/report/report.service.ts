@@ -1,0 +1,85 @@
+import { db } from "@/lib/db";
+import { toCsv } from "@/lib/csv";
+import { authorize, type Principal } from "@/lib/authz";
+import { parseSettings } from "@/modules/event/event.service";
+
+const count = <T extends string>(rows: { k: T | null; n: number }[]) => Object.fromEntries(rows.map((r) => [r.k ?? "-", r.n]));
+
+/** Etkinlik paneli: başvuru dağılımları, tekrar başvuru, devam, eğitim saati, hakediş, teslim, jüri ilerlemesi. */
+export async function eventDashboard(p: Principal | null, eventId: string) {
+  authorize(p, "report.view", eventId);
+  const event = await db.event.findUniqueOrThrow({ where: { id: eventId } });
+  const s = parseSettings(event.settings);
+  const [byStatus, byCategory, byGrade, byDept, apps, sessions, attendance, participants, payouts, teams, games, juryTotal, juryDone, budget] = await Promise.all([
+    db.application.groupBy({ by: ["status"], where: { eventId }, _count: true }),
+    db.application.groupBy({ by: ["category"], where: { eventId }, _count: true }),
+    db.application.groupBy({ by: ["grade"], where: { eventId }, _count: true }),
+    db.application.groupBy({ by: ["departmentId"], where: { eventId }, _count: true }),
+    db.application.findMany({ where: { eventId }, select: { studentNo: true } }),
+    db.trainingSession.findMany({ where: { eventId }, select: { plannedMinutes: true, actualMinutes: true, startsAt: true } }),
+    db.attendance.groupBy({ by: ["status"], where: { session: { eventId } }, _count: true }),
+    db.roleAssignment.count({ where: { eventId, role: "PARTICIPANT" } }),
+    db.payout.aggregate({ where: { session: { eventId } }, _sum: { amount: true } }),
+    db.team.count({ where: { eventId } }),
+    db.game.findMany({ where: { eventId }, select: { finalVersionId: true, isPublished: true } }),
+    db.roleAssignment.count({ where: { eventId, role: "JURY" } }),
+    db.juryEvaluation.count({ where: { game: { eventId }, status: "SUBMITTED" } }),
+    db.budgetEntry.groupBy({ by: ["type"], where: { eventId }, _sum: { amount: true } }),
+  ]);
+  const depts = await db.department.findMany({ where: { id: { in: byDept.map((d) => d.departmentId) } }, select: { id: true, name: true, faculty: { select: { name: true } } } });
+  const byFaculty: Record<string, number> = {};
+  for (const d of byDept) { const f = depts.find((x) => x.id === d.departmentId)?.faculty.name ?? "-"; byFaculty[f] = (byFaculty[f] ?? 0) + d._count; }
+  const repeat = await db.application.findMany({ where: { studentNo: { in: apps.map((a) => a.studentNo) }, eventId: { not: eventId } }, select: { studentNo: true }, distinct: ["studentNo"] });
+  const attended = attendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").reduce((x, a) => x + a._count, 0);
+  const pastSessions = sessions.filter((x) => x.startsAt <= new Date()).length;
+  const finalized = games.filter((g) => g.finalVersionId).length;
+  return {
+    applications: {
+      total: apps.length,
+      byStatus: count(byStatus.map((r) => ({ k: r.status, n: r._count }))),
+      byCategory: count(byCategory.map((r) => ({ k: r.category, n: r._count }))),
+      byGrade: count(byGrade.map((r) => ({ k: String(r.grade), n: r._count }))),
+      byDepartment: Object.fromEntries(byDept.map((d) => [depts.find((x) => x.id === d.departmentId)?.name ?? "-", d._count])),
+      byFaculty,
+      repeatApplicants: repeat.length,
+      quotas: s.quotas,
+    },
+    training: {
+      sessions: sessions.length,
+      plannedHours: sessions.reduce((x, y) => x + y.plannedMinutes, 0) / 60,
+      actualHours: sessions.reduce((x, y) => x + (y.actualMinutes ?? 0), 0) / 60,
+      averageAttendancePercent: participants && pastSessions ? Math.round((attended / (participants * pastSessions)) * 1000) / 10 : 0,
+      payoutTotal: Number(payouts._sum.amount ?? 0),
+    },
+    jam: { teams, gamesSaved: games.length, finalized, published: games.filter((g) => g.isPublished).length },
+    jury: { expected: juryTotal * finalized, submitted: juryDone },
+    budget: Object.fromEntries(budget.map((b) => [b.type, Number(b._sum.amount ?? 0)])),
+  };
+}
+
+/** Yıllar arası karşılaştırma (sistem geneli). */
+export async function yearComparison(p: Principal | null) {
+  authorize(p, "report.view");
+  const events = await db.event.findMany({
+    orderBy: { year: "asc" },
+    select: { name: true, year: true, _count: { select: { applications: true, teams: true, games: true, trainings: true } }, applications: { where: { status: "ACCEPTED" }, select: { id: true } } },
+  });
+  return events.map((e) => ({ name: e.name, year: e.year, applications: e._count.applications, accepted: e.applications.length, teams: e._count.teams, games: e._count.games, trainings: e._count.trainings }));
+}
+
+export async function dashboardCsv(p: Principal | null, eventId: string) {
+  const d = await eventDashboard(p, eventId);
+  const rows: unknown[][] = [["Bölüm", "Anahtar", "Değer"]];
+  const add = (sec: string, obj: Record<string, unknown>) => Object.entries(obj).forEach(([k, v]) => rows.push([sec, k, typeof v === "object" ? JSON.stringify(v) : v]));
+  add("Başvuru durumu", d.applications.byStatus);
+  add("Kategori", d.applications.byCategory);
+  add("Sınıf", d.applications.byGrade);
+  add("Fakülte", d.applications.byFaculty);
+  add("Bölüm", d.applications.byDepartment);
+  add("Eğitim", d.training);
+  add("Jam", d.jam);
+  add("Jüri", d.jury);
+  add("Bütçe", d.budget);
+  rows.push(["Başvuru", "Tekrar başvuran", d.applications.repeatApplicants]);
+  return toCsv(rows);
+}
