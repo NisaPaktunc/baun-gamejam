@@ -1,0 +1,101 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+import { audit } from "@/lib/audit";
+import { authorize, hasRole, requireAuth, type Principal } from "@/lib/authz";
+import { notifyEventRole } from "@/modules/notify/notifications";
+import { assertCanRunSession, assertCanViewSession, isStaff, loadSession } from "./access";
+import { answerSchema, feedbackSchema, materialSchema, questionSchema, sessionCreateSchema, sessionUpdateSchema } from "./training.schema";
+
+type Tx = Prisma.TransactionClient;
+
+async function syncStaff(tx: Tx, eventId: string, sessionId: string, staff: { userId: string; role: "INSTRUCTOR" | "ASSISTANT" }[]) {
+  await tx.trainingStaff.deleteMany({ where: { sessionId, userId: { notIn: staff.map((s) => s.userId) } } });
+  for (const s of staff) {
+    await tx.trainingStaff.upsert({ where: { sessionId_userId: { sessionId, userId: s.userId } }, create: { sessionId, ...s }, update: { role: s.role } });
+    const role = s.role === "INSTRUCTOR" ? "INSTRUCTOR" : "ASSISTANT_INSTRUCTOR";
+    if (!(await tx.roleAssignment.findFirst({ where: { userId: s.userId, role, eventId } })))
+      await tx.roleAssignment.create({ data: { userId: s.userId, role, eventId } });
+  }
+}
+
+export async function createSession(p: Principal | null, input: unknown) {
+  const { staff, ...d } = sessionCreateSchema.parse(input);
+  authorize(p, "training.manage", d.eventId);
+  return db.$transaction(async (tx) => {
+    const s = await tx.trainingSession.create({ data: d });
+    await syncStaff(tx, d.eventId, s.id, staff);
+    await audit({ actorId: p.id, eventId: d.eventId, action: "training.create", entity: "TrainingSession", entityId: s.id }, tx);
+    return s;
+  });
+}
+
+/** Program değişikliği katılımcılara ve eğitmenlere bildirilir. */
+export async function updateSession(p: Principal | null, input: unknown) {
+  const { sessionId, staff, ...d } = sessionUpdateSchema.parse(input);
+  const s = await loadSession(sessionId);
+  authorize(p, "training.manage", s.eventId);
+  await db.$transaction(async (tx) => {
+    await tx.trainingSession.update({ where: { id: sessionId }, data: d });
+    if (staff) await syncStaff(tx, s.eventId, sessionId, staff);
+    if (d.startsAt || d.location)
+      await notifyEventRole(tx, s.eventId, ["PARTICIPANT", "INSTRUCTOR", "ASSISTANT_INSTRUCTOR"], {
+        type: "training.changed", title: "Eğitim programı değişti", body: `"${d.title ?? s.title}" eğitiminin zamanı veya yeri güncellendi.`, link: "/egitimler",
+      });
+    await audit({ actorId: p.id, eventId: s.eventId, action: "training.update", entity: "TrainingSession", entityId: sessionId, meta: { fields: Object.keys(d) } }, tx);
+  });
+}
+
+export async function schedule(p: Principal | null, eventId: string) {
+  requireAuth(p);
+  if (!p.roles.some((r) => r.eventId === eventId || r.role === "SYSTEM_ADMIN")) throw new AppError("FORBIDDEN", "Bu etkinliğin programına erişiminiz yok.");
+  return db.trainingSession.findMany({
+    where: { eventId },
+    orderBy: { startsAt: "asc" },
+    select: { id: true, title: true, description: true, location: true, startsAt: true, plannedMinutes: true, staff: { select: { userId: true, role: true } } },
+  });
+}
+
+export async function addMaterial(p: Principal | null, input: unknown) {
+  const d = materialSchema.parse(input);
+  const s = await loadSession(d.sessionId);
+  assertCanRunSession(p, s);
+  if (d.fileId && !(await db.fileObject.findFirst({ where: { id: d.fileId, ownerId: p!.id } }))) throw new AppError("VALIDATION", "Dosya geçersiz.");
+  return db.trainingMaterial.create({ data: { ...d, uploaderId: p!.id } });
+}
+
+export async function materials(p: Principal | null, sessionId: string) {
+  assertCanViewSession(p, await loadSession(sessionId));
+  return db.trainingMaterial.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" } });
+}
+
+export async function askQuestion(p: Principal | null, input: unknown) {
+  const d = questionSchema.parse(input);
+  const s = await loadSession(d.sessionId);
+  requireAuth(p);
+  if (!hasRole(p, "PARTICIPANT", s.eventId)) throw new AppError("FORBIDDEN", "Yalnızca katılımcılar soru sorabilir.");
+  return db.trainingQuestion.create({ data: { ...d, askerId: p.id } });
+}
+
+export async function answerQuestion(p: Principal | null, input: unknown) {
+  const d = answerSchema.parse(input);
+  const q = await db.trainingQuestion.findUnique({ where: { id: d.questionId } });
+  if (!q) throw new AppError("NOT_FOUND", "Soru bulunamadı.");
+  const s = await loadSession(q.sessionId);
+  requireAuth(p);
+  if (!isStaff(s, p.id)) throw new AppError("FORBIDDEN", "Yalnızca eğitmenler cevaplayabilir.");
+  return db.trainingQuestion.update({ where: { id: q.id }, data: { answer: d.answer, answeredById: p.id, answeredAt: new Date() } });
+}
+
+export async function submitFeedback(p: Principal | null, input: unknown) {
+  const d = feedbackSchema.parse(input);
+  const s = await loadSession(d.sessionId);
+  requireAuth(p);
+  if (!hasRole(p, "PARTICIPANT", s.eventId)) throw new AppError("FORBIDDEN", "Yalnızca katılımcılar değerlendirebilir.");
+  if (s.startsAt > new Date()) throw new AppError("CONFLICT", "Eğitim henüz başlamadı.");
+  return db.trainingFeedback.upsert({
+    where: { sessionId_userId: { sessionId: d.sessionId, userId: p.id } },
+    create: { ...d, userId: p.id },
+    update: { rating: d.rating, comment: d.comment },
+  });
+}
