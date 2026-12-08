@@ -1,0 +1,332 @@
+import { Prisma, type Category } from "@/generated/prisma/client";
+import { fetchGithubSnapshot } from "./github";
+import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { AppError } from "@/lib/errors";
+import { audit } from "@/lib/audit";
+import { authorize, requireAuth, type Principal } from "@/lib/authz";
+import { parseSettings } from "@/modules/event/event.service";
+import { enqueueEmail } from "@/modules/notify/outbox";
+import { applicationSchema, decisionSchema, listFilterSchema, scoreSchema } from "./application.schema";
+
+type Tx = Prisma.TransactionClient;
+const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+
+async function openApplicationEvent(tx: Tx, eventId: string) {
+  const e = await tx.event.findUnique({ where: { id: eventId }, include: { phases: { where: { type: "APPLICATION" } }, formFields: true } });
+  if (!e || e.status !== "PUBLISHED") throw new AppError("NOT_FOUND", "Etkinlik bulunamadı.");
+  const ph = e.phases[0];
+  const now = new Date();
+  if (!ph || now < ph.startsAt || now > ph.endsAt) throw new AppError("CONFLICT", "Başvuru dönemi açık değil.");
+  return { event: e, settings: parseSettings(e.settings) };
+}
+
+/** Başvuru: yalnızca doğrulanmış üniversite e-postası; dosya sahipliği ve boyutu; dinamik zorunlu alanlar. */
+export async function submitApplication(p: Principal | null, input: unknown) {
+  requireAuth(p);
+  const data = applicationSchema.parse(input);
+  const user = await db.user.findUniqueOrThrow({ where: { id: p.id }, select: { email: true, emailVerifiedAt: true } });
+  try {
+    return await db.$transaction(async (tx) => {
+      const { event, settings } = await openApplicationEvent(tx, data.eventId);
+      const domain = user.email.split("@")[1];
+      if (!user.emailVerifiedAt || !settings.application.allowedEmailDomains.includes(domain))
+        throw new AppError("FORBIDDEN", "Yalnızca doğrulanmış üniversite e-postası ile başvurulabilir.");
+      const file = await tx.fileObject.findFirst({ where: { id: data.transcriptFileId, ownerId: p.id, mime: "application/pdf" } });
+      if (!file) throw new AppError("VALIDATION", "Transkript dosyası geçersiz.");
+      if (file.size > settings.application.transcriptMaxMb * 1024 * 1024) throw new AppError("VALIDATION", "Transkript boyutu sınırı aşıyor.");
+      for (const f of event.formFields)
+        if (f.required && !data.extra?.[f.key]?.trim()) throw new AppError("VALIDATION", `"${f.label}" alanı zorunlu.`);
+      const extra = Object.fromEntries(Object.entries(data.extra ?? {}).filter(([k]) => event.formFields.some((f) => f.key === k)));
+
+      const app = await tx.application.create({
+        data: { ...data, extra, email: user.email, userId: p.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
+        select: { id: true, status: true },
+      });
+      await enqueueEmail(user.email, "application.received", { name: data.fullName, event: event.name }, tx);
+      await audit({ actorId: p.id, eventId: event.id, action: "application.submit", entity: "Application", entityId: app.id }, tx);
+      return app;
+    });
+  } catch (e) {
+    if (isUnique(e)) throw new AppError("CONFLICT", "Bu etkinliğe bu hesap veya öğrenci numarasıyla zaten başvuru yapılmış.");
+    throw e;
+  }
+}
+
+/** Süre içinde güncelleme: yalnızca sahibi, yalnızca karar verilmemiş başvuru. */
+export async function updateMyApplication(p: Principal | null, applicationId: string, input: unknown) {
+  requireAuth(p);
+  const data = applicationSchema.parse(input);
+  return db.$transaction(async (tx) => {
+    const app = await tx.application.findFirst({ where: { id: applicationId, userId: p.id } });
+    if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
+    const { settings } = await openApplicationEvent(tx, app.eventId);
+    if (!settings.application.allowUpdateUntilDeadline || app.status !== "SUBMITTED") throw new AppError("CONFLICT", "Başvuru artık güncellenemez.");
+    if (data.eventId !== app.eventId) throw new AppError("VALIDATION", "Etkinlik değiştirilemez.");
+    const file = await tx.fileObject.findFirst({ where: { id: data.transcriptFileId, ownerId: p.id, mime: "application/pdf" } });
+    if (!file) throw new AppError("VALIDATION", "Transkript dosyası geçersiz.");
+    const { eventId: _e, ...rest } = data; // eslint-disable-line @typescript-eslint/no-unused-vars
+    const r = await tx.application.updateMany({
+      where: { id: app.id, version: app.version, status: "SUBMITTED" },
+      data: { ...rest, extra: rest.extra ?? undefined, gpa: new Prisma.Decimal(rest.gpa.toFixed(2)), version: { increment: 1 } },
+    });
+    if (r.count !== 1) throw new AppError("CONFLICT", "Başvuru başka bir oturumda değişti, sayfayı yenileyin.");
+  });
+}
+
+export async function myApplications(p: Principal | null) {
+  requireAuth(p);
+  return db.application.findMany({
+    where: { userId: p.id },
+    select: { id: true, status: true, category: true, submittedAt: true, event: { select: { name: true, slug: true, year: true } }, invitation: { select: { status: true, deadline: true } } },
+    orderBy: { submittedAt: "desc" },
+  });
+}
+
+// ───────────── Değerlendirme ─────────────
+
+export async function listApplications(p: Principal | null, input: unknown) {
+  const f = listFilterSchema.parse(input);
+  authorize(p, "application.review", f.eventId);
+  const where: Prisma.ApplicationWhereInput = {
+    eventId: f.eventId, status: f.status, category: f.category, grade: f.grade, departmentId: f.departmentId,
+    ...(f.q && { OR: [{ fullName: { contains: f.q, mode: "insensitive" } }, { studentNo: { contains: f.q } }] }),
+  };
+  const [total, items] = await Promise.all([
+    db.application.count({ where }),
+    db.application.findMany({
+      where,
+      orderBy: f.sort === "submittedAt" ? { submittedAt: "desc" } : { [f.sort]: { sort: "desc", nulls: "last" } },
+      skip: (f.page - 1) * f.pageSize,
+      take: f.pageSize,
+      select: {
+        id: true, fullName: true, studentNo: true, grade: true, gpa: true, category: true, status: true, isReserve: true,
+        finalScore: true, githubUrl: true, portfolioUrl: true, transcriptFileId: true, submittedAt: true,
+        department: { select: { name: true, faculty: { select: { name: true } } } },
+      },
+    }),
+  ]);
+  const prev = await previousRejections(f.eventId, items.map((i) => i.studentNo));
+  return { total, page: f.page, pageSize: f.pageSize, items: items.map((i) => ({ ...i, previouslyRejected: prev.has(i.studentNo) })) };
+}
+
+/** Önceki yıllarda (başka etkinlikte) reddedilenler öğrenci numarasıyla tespit edilir (kabul testi 03). */
+export async function previousRejections(eventId: string, studentNos: string[]) {
+  const rows = await db.application.findMany({
+    where: { studentNo: { in: studentNos }, eventId: { not: eventId }, status: "REJECTED" },
+    select: { studentNo: true },
+  });
+  return new Set(rows.map((r) => r.studentNo));
+}
+
+/** Organizatör bağımsız puan verir; başkasının puanını göremez/değiştiremez. */
+export async function scoreApplication(p: Principal | null, input: unknown) {
+  requireAuth(p);
+  const d = scoreSchema.parse(input);
+  const app = await db.application.findUnique({ where: { id: d.applicationId }, select: { eventId: true, status: true } });
+  if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
+  authorize(p, "application.review", app.eventId);
+  if (!["SUBMITTED", "UNDER_REVIEW"].includes(app.status)) throw new AppError("CONFLICT", "Karar verilmiş başvuru puanlanamaz.");
+  const criteria = await db.selectionCriterion.findMany({ where: { eventId: app.eventId } });
+  await db.$transaction(async (tx) => {
+    for (const s of d.scores) {
+      const c = criteria.find((x) => x.id === s.criterionId);
+      if (!c) throw new AppError("VALIDATION", "Geçersiz kriter.");
+      if (s.score > c.maxScore) throw new AppError("VALIDATION", `${c.name} için en fazla ${c.maxScore} puan verilebilir.`);
+      await tx.applicationScore.upsert({
+        where: { applicationId_criterionId_reviewerId: { applicationId: d.applicationId, criterionId: c.id, reviewerId: p.id } },
+        create: { applicationId: d.applicationId, criterionId: c.id, reviewerId: p.id, score: s.score },
+        update: { score: s.score },
+      });
+    }
+    if (d.note !== undefined)
+      await tx.reviewerNote.upsert({
+        where: { applicationId_reviewerId: { applicationId: d.applicationId, reviewerId: p.id } },
+        create: { applicationId: d.applicationId, reviewerId: p.id, note: d.note },
+        update: { note: d.note },
+      });
+    await tx.application.updateMany({ where: { id: d.applicationId, status: "SUBMITTED" }, data: { status: "UNDER_REVIEW" } });
+  });
+}
+
+/** Saf hesaplama (birim testli): ağırlıklı ortalama 0-100 + öncelik bonusları. */
+export function computeScore(
+  criteria: { id: string; weight: number; maxScore: number }[],
+  scores: { criterionId: string; score: number }[],
+  bonus: { grade: number; priorityGrades: number[]; gradeBonus: number; previouslyRejected: boolean; rejectedBonus: number },
+) {
+  const totalW = criteria.reduce((s, c) => s + c.weight, 0);
+  let base = 0;
+  if (totalW > 0)
+    for (const c of criteria) {
+      const xs = scores.filter((s) => s.criterionId === c.id).map((s) => s.score);
+      if (xs.length) base += (c.weight / totalW) * (xs.reduce((a, b) => a + b, 0) / xs.length / c.maxScore) * 100;
+    }
+  if (bonus.priorityGrades.includes(bonus.grade)) base += bonus.gradeBonus;
+  if (bonus.previouslyRejected) base += bonus.rejectedBonus;
+  return Math.round(base * 100) / 100;
+}
+
+export async function computeRanking(p: Principal | null, eventId: string) {
+  authorize(p, "application.review", eventId);
+  const event = await db.event.findUniqueOrThrow({ where: { id: eventId }, include: { criteria: true } });
+  const s = parseSettings(event.settings);
+  const apps = await db.application.findMany({
+    where: { eventId, status: { in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] } },
+    select: { id: true, studentNo: true, grade: true, gpa: true, category: true, submittedAt: true, scores: { select: { criterionId: true, score: true } } },
+  });
+  const prev = await previousRejections(eventId, apps.map((a) => a.studentNo));
+  const crit = event.criteria.map((c) => ({ id: c.id, weight: Number(c.weight), maxScore: c.maxScore }));
+  const scored = apps.map((a) => ({
+    ...a,
+    finalScore: computeScore(crit, a.scores.map((x) => ({ criterionId: x.criterionId, score: Number(x.score) })), {
+      grade: a.grade, priorityGrades: s.selection.priorityGrades, gradeBonus: s.selection.gradePriorityBonus,
+      previouslyRejected: prev.has(a.studentNo), rejectedBonus: s.selection.previouslyRejectedBonus,
+    }),
+  }));
+  // Eşitlikte: yüksek GNO, sonra erken başvuru.
+  scored.sort((a, b) => b.finalScore - a.finalScore || Number(b.gpa) - Number(a.gpa) || a.submittedAt.getTime() - b.submittedAt.getTime());
+  await db.$transaction(scored.map((a) => db.application.update({ where: { id: a.id }, data: { finalScore: a.finalScore } })));
+  const by = (c: Category) => scored.filter((a) => a.category === c).map((a) => ({ id: a.id, finalScore: a.finalScore }));
+  return { PROGRAMMER: by("PROGRAMMER"), DESIGNER: by("DESIGNER") };
+}
+
+// ───────────── Kabul ve davet ─────────────
+
+/**
+ * Kontenjan kontrollü kabul. Etkinlik satırı FOR UPDATE ile kilitlenir:
+ * son kontenjan için eş zamanlı iki kabul kotayı aşamaz (kabul testi 02).
+ * E-posta outbox'a aynı transaction'da yazılır; gönderim hatası kabulü geri almaz (kabul testi 04).
+ */
+async function acceptInTx(tx: Tx, appId: string, actorId: string | null, reason: string | null, manual: boolean) {
+  const app = await tx.application.findUniqueOrThrow({ where: { id: appId }, include: { event: true } });
+  await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${app.eventId} FOR UPDATE`;
+  if (["ACCEPTED", "WITHDRAWN"].includes(app.status)) throw new AppError("CONFLICT", "Başvuru bu duruma alınamaz.");
+  const s = parseSettings(app.event.settings);
+  const quota = app.category === "PROGRAMMER" ? s.quotas.programmer : s.quotas.designer;
+  const taken = await tx.application.count({ where: { eventId: app.eventId, category: app.category, status: "ACCEPTED" } });
+  if (taken >= quota) throw new AppError("CONFLICT", "Bu kategori için kontenjan dolu.");
+  await tx.application.update({ where: { id: appId }, data: { status: "ACCEPTED", isReserve: false, manualOverride: manual, decisionNote: reason } });
+  const deadline = new Date(Date.now() + s.selection.invitationDays * 86400_000);
+  await tx.invitation.upsert({ where: { applicationId: appId }, create: { applicationId: appId, deadline }, update: { deadline, status: "PENDING", respondedAt: null } });
+  await enqueueEmail(app.email, "application.accepted", { name: app.fullName, event: app.event.name, deadline: deadline.toISOString(), url: `${env.APP_URL}/basvurularim` }, tx);
+  await audit({ actorId, eventId: app.eventId, action: manual ? "application.accept_manual" : "application.accept", entity: "Application", entityId: appId, meta: reason ? { reason } : undefined }, tx);
+}
+
+/** Gerekçeli manuel karar (kabul / yedek / ret). */
+export async function decide(p: Principal | null, input: unknown) {
+  requireAuth(p);
+  const d = decisionSchema.parse(input);
+  const app = await db.application.findUnique({ where: { id: d.applicationId }, select: { eventId: true, status: true, email: true, fullName: true } });
+  if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
+  authorize(p, "application.review", app.eventId);
+  await db.$transaction(async (tx) => {
+    if (d.decision === "ACCEPTED") return acceptInTx(tx, d.applicationId, p.id, d.reason, true);
+    if (app.status === "ACCEPTED") throw new AppError("CONFLICT", "Kabul edilmiş başvuru için önce davet süreci tamamlanmalı.");
+    await tx.application.update({ where: { id: d.applicationId }, data: { status: d.decision, isReserve: d.decision === "WAITLISTED", manualOverride: true, decisionNote: d.reason } });
+    if (d.decision === "REJECTED") await enqueueEmail(app.email, "application.rejected", { name: app.fullName }, tx);
+    await audit({ actorId: p.id, eventId: app.eventId, action: `application.${d.decision.toLowerCase()}`, entity: "Application", entityId: d.applicationId, meta: { reason: d.reason } }, tx);
+  });
+}
+
+/** Sıralamaya göre kontenjan kadar asil kabul edilir, kalanlar sıralı yedek listeye alınır. */
+export async function finalizeSelection(p: Principal | null, eventId: string) {
+  const ranking = await computeRanking(p, eventId);
+  const event = await db.event.findUniqueOrThrow({ where: { id: eventId } });
+  const s = parseSettings(event.settings);
+  const result = { accepted: 0, waitlisted: 0 };
+  for (const cat of ["PROGRAMMER", "DESIGNER"] as const) {
+    const quota = cat === "PROGRAMMER" ? s.quotas.programmer : s.quotas.designer;
+    const already = await db.application.count({ where: { eventId, category: cat, status: "ACCEPTED" } });
+    const list = ranking[cat];
+    const free = Math.max(0, quota - already);
+    for (const a of list.slice(0, free)) {
+      await db.$transaction((tx) => acceptInTx(tx, a.id, p!.id, null, false));
+      result.accepted++;
+    }
+    const rest = list.slice(free).map((a) => a.id);
+    if (rest.length) {
+      await db.application.updateMany({ where: { id: { in: rest } }, data: { status: "WAITLISTED", isReserve: true } });
+      result.waitlisted += rest.length;
+    }
+  }
+  await audit({ actorId: p!.id, eventId, action: "selection.finalize", entity: "Event", entityId: eventId, meta: result });
+  return result;
+}
+
+async function inviteNextReserve(tx: Tx, eventId: string, category: Category) {
+  const next = await tx.application.findFirst({
+    where: { eventId, category, status: "WAITLISTED" },
+    orderBy: [{ finalScore: { sort: "desc", nulls: "last" } }, { submittedAt: "asc" }],
+    select: { id: true },
+  });
+  if (next) await acceptInTx(tx, next.id, null, "Boşalan kontenjan için yedekten davet", false);
+}
+
+/** Katılım onayı/reddi: yalnızca başvuru sahibi, yalnızca süre içinde. */
+export async function respondInvitation(p: Principal | null, applicationId: string, accept: boolean) {
+  requireAuth(p);
+  await db.$transaction(async (tx) => {
+    const app = await tx.application.findFirst({ where: { id: applicationId, userId: p.id }, include: { invitation: true } });
+    if (!app?.invitation) throw new AppError("NOT_FOUND", "Davet bulunamadı.");
+    const r = await tx.invitation.updateMany({
+      where: { id: app.invitation.id, status: "PENDING", deadline: { gt: new Date() } },
+      data: { status: accept ? "CONFIRMED" : "DECLINED", respondedAt: new Date() },
+    });
+    if (r.count !== 1) throw new AppError("CONFLICT", "Davet süresi dolmuş veya zaten yanıtlanmış.");
+    if (accept) {
+      const exists = await tx.roleAssignment.findFirst({ where: { userId: p.id, role: "PARTICIPANT", eventId: app.eventId } });
+      if (!exists) await tx.roleAssignment.create({ data: { userId: p.id, role: "PARTICIPANT", eventId: app.eventId } });
+    } else {
+      await tx.application.update({ where: { id: app.id }, data: { status: "WITHDRAWN" } });
+      await inviteNextReserve(tx, app.eventId, app.category);
+    }
+    await audit({ actorId: p.id, eventId: app.eventId, action: accept ? "invitation.confirm" : "invitation.decline", entity: "Application", entityId: app.id }, tx);
+  });
+}
+
+/** Zamanlanmış iş: süresi dolan davetleri kapatır ve yedekten sıradakini davet eder. */
+export async function expireInvitations(now = new Date()) {
+  const expired = await db.invitation.findMany({ where: { status: "PENDING", deadline: { lt: now } }, select: { id: true, applicationId: true } });
+  let count = 0;
+  for (const inv of expired) {
+    await db.$transaction(async (tx) => {
+      const r = await tx.invitation.updateMany({ where: { id: inv.id, status: "PENDING" }, data: { status: "EXPIRED" } });
+      if (r.count !== 1) return;
+      const app = await tx.application.update({ where: { id: inv.applicationId }, data: { status: "WITHDRAWN" } });
+      await audit({ eventId: app.eventId, action: "invitation.expire", entity: "Application", entityId: app.id }, tx);
+      await inviteNextReserve(tx, app.eventId, app.category);
+      count++;
+    });
+  }
+  return count;
+}
+
+/** CSV dışa aktarma; formül enjeksiyonuna karşı hücreler kaçışlanır. */
+export async function exportApplicationsCsv(p: Principal | null, eventId: string) {
+  authorize(p, "application.review", eventId);
+  const rows = await db.application.findMany({
+    where: { eventId },
+    orderBy: [{ category: "asc" }, { finalScore: { sort: "desc", nulls: "last" } }],
+    select: { fullName: true, studentNo: true, email: true, grade: true, gpa: true, category: true, status: true, isReserve: true, finalScore: true, department: { select: { name: true, faculty: { select: { name: true } } } } },
+  });
+  const cell = (v: unknown) => {
+    let s = v == null ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const head = ["Ad Soyad", "Öğrenci No", "E-posta", "Fakülte", "Bölüm", "Sınıf", "GNO", "Kategori", "Durum", "Yedek", "Puan"];
+  const lines = rows.map((r) => [r.fullName, r.studentNo, r.email, r.department.faculty.name, r.department.name, r.grade, r.gpa, r.category, r.status, r.isReserve ? "Evet" : "", r.finalScore].map(cell).join(","));
+  return "﻿" + [head.map(cell).join(","), ...lines].join("\r\n");
+}
+
+/** GitHub özetini yeniler; servis kesintisinde mevcut veriyi korur. */
+export async function refreshGithub(p: Principal | null, applicationId: string, fetchImpl?: typeof fetch) {
+  const app = await db.application.findUnique({ where: { id: applicationId }, select: { eventId: true, githubUrl: true } });
+  if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
+  authorize(p, "application.review", app.eventId);
+  if (!app.githubUrl) return null;
+  const snap = await fetchGithubSnapshot(app.githubUrl, fetchImpl);
+  if (snap) await db.application.update({ where: { id: applicationId }, data: { githubSnapshot: snap } });
+  return snap;
+}
