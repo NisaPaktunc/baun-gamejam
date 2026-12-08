@@ -60,7 +60,7 @@ async function main() {
   const applicant = await user(`demo-basvuru@${STUDENT}`, "Demo Başvuru Sahibi");
   await db.roleAssignment.createMany({ data: [{ userId: admin.id, role: "SYSTEM_ADMIN" }, { userId: applicant.id, role: "APPLICANT" }] });
 
-  const students = [];
+  const students: { id: string; email: string; fullName: string }[] = [];
   for (let i = 0; i < 24; i++) students.push(await user(i === 0 ? `demo-katilimci@${STUDENT}` : `demo-ogr${String(i).padStart(2, "0")}@${STUDENT}`, name(i)));
   const cat = (i: number): Category => (i % 3 === 2 ? "DESIGNER" : "PROGRAMMER");
 
