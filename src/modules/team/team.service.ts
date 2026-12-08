@@ -1,0 +1,134 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+import { audit } from "@/lib/audit";
+import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
+import { parseSettings } from "@/modules/event/event.service";
+import { notifyUsers } from "@/modules/notify/notifications";
+import { buildTeams, type Person } from "./team-builder";
+
+const id = z.string().cuid();
+
+/** Takıma girecekler: katılımı onaylanmış (PARTICIPANT rolü olan) ve kabul edilmiş başvurusu bulunanlar. */
+async function eligible(eventId: string): Promise<Person[]> {
+  const rows = await db.application.findMany({
+    where: { eventId, status: "ACCEPTED", invitation: { status: "CONFIRMED" }, user: { roles: { some: { eventId, role: "PARTICIPANT" } } } },
+    select: { userId: true, category: true },
+  });
+  return rows;
+}
+
+async function assertBeforeJam(eventId: string) {
+  const jam = await db.eventPhase.findUnique({ where: { eventId_type: { eventId, type: "JAM" } } });
+  if (jam && new Date() >= jam.startsAt) throw new AppError("CONFLICT", "Jam başladıktan sonra takımlar yeniden oluşturulamaz.");
+}
+
+/** Ön izleme: kurallara göre dağıtım üretir ve geçmişe (uygulanmamış) kaydeder. */
+export async function previewTeams(p: Principal | null, eventId: string, seed: string = randomUUID()) {
+  authorize(p, "team.manage", eventId);
+  const settings = parseSettings((await db.event.findUniqueOrThrow({ where: { id: eventId } })).settings);
+  const r = buildTeams(await eligible(eventId), settings.teams, seed);
+  if (!r.ok) throw new AppError("CONFLICT", r.error);
+  const snapshot = r.teams.map((t) => t.map((m) => ({ userId: m.userId, category: m.category })));
+  return db.teamGeneration.create({ data: { eventId, seed, snapshot, createdById: p.id } });
+}
+
+/** Ön izlemeyi uygular: mevcut takımlar silinip yeniden kurulur (yalnızca Jam öncesi). */
+export async function applyGeneration(p: Principal | null, generationId: string, reason?: string) {
+  requireAuth(p);
+  const g = await db.teamGeneration.findUnique({ where: { id: generationId } });
+  if (!g) throw new AppError("NOT_FOUND", "Oluşturma kaydı bulunamadı.");
+  authorize(p, "team.manage", g.eventId);
+  await assertBeforeJam(g.eventId);
+  const teams = g.snapshot as unknown as Person[][];
+  await db.$transaction(async (tx) => {
+    const had = await tx.team.count({ where: { eventId: g.eventId } });
+    if (had && !reason) throw new AppError("VALIDATION", "Yeniden oluşturma için gerekçe girin.");
+    await tx.team.deleteMany({ where: { eventId: g.eventId } });
+    for (const [i, members] of teams.entries())
+      await tx.team.create({ data: { eventId: g.eventId, name: `Takım ${i + 1}`, members: { create: members.map((m) => ({ eventId: g.eventId, userId: m.userId, category: m.category })) } } });
+    await tx.teamGeneration.update({ where: { id: g.id }, data: { applied: true, reason } });
+    await notifyUsers(tx, teams.flat().map((m) => m.userId), { type: "team.assigned", title: "Takımın belli oldu", body: "Takım çalışma alanına göz at.", link: "/takimim" });
+    await audit({ actorId: p.id, eventId: g.eventId, action: had ? "team.regenerate" : "team.generate", entity: "TeamGeneration", entityId: g.id, meta: reason ? { reason } : undefined }, tx);
+  });
+}
+
+const moveSchema = z.object({ eventId: id, userId: id, toTeamId: id, reason: z.string().trim().min(5).max(500) });
+
+/** Gerekçeli manuel değişiklik. */
+export async function moveMember(p: Principal | null, input: unknown) {
+  const d = moveSchema.parse(input);
+  authorize(p, "team.manage", d.eventId);
+  await db.$transaction(async (tx) => {
+    const to = await tx.team.findFirst({ where: { id: d.toTeamId, eventId: d.eventId } });
+    if (!to) throw new AppError("NOT_FOUND", "Takım bulunamadı.");
+    const r = await tx.teamMember.updateMany({ where: { eventId: d.eventId, userId: d.userId }, data: { teamId: to.id } });
+    if (r.count !== 1) throw new AppError("NOT_FOUND", "Üye bulunamadı.");
+    await audit({ actorId: p.id, eventId: d.eventId, action: "team.move", entity: "Team", entityId: to.id, meta: { userId: d.userId, reason: d.reason } }, tx);
+  });
+}
+
+const leaveSchema = z.object({ eventId: id, userId: id, reason: z.string().trim().min(5).max(500) });
+
+/**
+ * Katılımcı ayrıldığında: takımdan çıkarılır ve etkinlik katılımcı rolü kaldırılır.
+ * Takım alanı yetkisi üyelikten türediği için erişim anında kesilir (kabul testi 12).
+ */
+export async function removeParticipant(p: Principal | null, input: unknown) {
+  const d = leaveSchema.parse(input);
+  authorize(p, "team.manage", d.eventId);
+  await db.$transaction(async (tx) => {
+    await tx.teamMember.deleteMany({ where: { eventId: d.eventId, userId: d.userId } });
+    await tx.roleAssignment.deleteMany({ where: { eventId: d.eventId, userId: d.userId, role: "PARTICIPANT" } });
+    await tx.application.updateMany({ where: { eventId: d.eventId, userId: d.userId }, data: { status: "WITHDRAWN" } });
+    await audit({ actorId: p.id, eventId: d.eventId, action: "team.member_left", entity: "User", entityId: d.userId, meta: { reason: d.reason } }, tx);
+  });
+}
+
+/** Takım alanı erişimi: üye, organizatör veya etkinliğin eğitmenleri (destek için). */
+export async function assertTeamAccess(p: Principal | null, teamId: string, write = false) {
+  requireAuth(p);
+  const t = await db.team.findUnique({ where: { id: teamId }, select: { id: true, eventId: true } });
+  if (!t) throw new AppError("NOT_FOUND", "Takım bulunamadı.");
+  const member = await db.teamMember.findFirst({ where: { teamId, userId: p.id } });
+  if (member) return { team: t, member: true };
+  if (!write && (can(p, "team.manage", t.eventId) || can(p, "training.teach", t.eventId))) return { team: t, member: false };
+  throw new AppError("FORBIDDEN", "Bu takımın alanına erişiminiz yok.");
+}
+
+const profileSchema = z.object({
+  teamId: id,
+  name: z.string().trim().min(2).max(60).optional(),
+  profile: z.string().trim().max(1000).optional(),
+  repoUrl: z.string().url().max(300).refine((u) => u.startsWith("https://github.com/"), "GitHub depo bağlantısı girin").optional(),
+  logoFileId: id.optional(),
+});
+
+export async function updateTeamProfile(p: Principal | null, input: unknown) {
+  const { teamId, ...d } = profileSchema.parse(input);
+  await assertTeamAccess(p, teamId, true);
+  if (d.logoFileId && !(await db.fileObject.findFirst({ where: { id: d.logoFileId, ownerId: p!.id, visibility: "PUBLIC" } }))) throw new AppError("VALIDATION", "Logo geçersiz.");
+  try {
+    return await db.team.update({ where: { id: teamId }, data: d });
+  } catch (e) {
+    if ((e as Prisma.PrismaClientKnownRequestError).code === "P2002") throw new AppError("CONFLICT", "Bu takım adı kullanımda.");
+    throw e;
+  }
+}
+
+export async function myTeam(p: Principal | null, eventId: string) {
+  requireAuth(p);
+  const m = await db.teamMember.findUnique({ where: { eventId_userId: { eventId, userId: p.id } } });
+  if (!m) return null;
+  return db.team.findUnique({
+    where: { id: m.teamId },
+    include: { members: { select: { userId: true, category: true, user: { select: { fullName: true } } } }, game: { select: { id: true, slug: true, title: true } } },
+  });
+}
+
+export async function generationHistory(p: Principal | null, eventId: string) {
+  authorize(p, "team.manage", eventId);
+  return db.teamGeneration.findMany({ where: { eventId }, orderBy: { createdAt: "desc" }, select: { id: true, seed: true, applied: true, reason: true, createdAt: true, snapshot: true } });
+}
