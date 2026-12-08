@@ -472,6 +472,7 @@ model Announcement {
   audience    Role[]
   sendEmail   Boolean  @default(false)
   publishAt   DateTime
+  deliveredAt DateTime?
   createdById String
   createdAt   DateTime @default(now())
 
