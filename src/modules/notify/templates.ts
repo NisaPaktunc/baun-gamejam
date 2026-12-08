@@ -3,6 +3,7 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   "auth.verify_email": { subject: "E-posta adresinizi doğrulayın", body: "Merhaba {{name}},\n\nHesabınızı doğrulamak için: {{url}}\n\nBağlantı 24 saat geçerlidir." },
   "auth.password_reset": { subject: "Şifre sıfırlama", body: "Merhaba {{name}},\n\nŞifrenizi sıfırlamak için: {{url}}\n\nBağlantı 30 dakika geçerlidir. Bu isteği siz yapmadıysanız dikkate almayın." },
   "auth.activation": { subject: "Hesabınızı etkinleştirin", body: "Merhaba {{name}},\n\nHesabınızı etkinleştirip şifrenizi belirlemek için: {{url}}" },
+  announcement: { subject: "{{title}}", body: "Merhaba {{name}},\n\n{{body}}" },
   "application.received": { subject: "{{event}} başvurunuz alındı", body: "Merhaba {{name}},\n\n{{event}} için başvurunuz alındı. Sonucu panelinizden takip edebilirsiniz." },
   "application.accepted": { subject: "{{event}} başvurunuz kabul edildi", body: "Tebrikler {{name}}!\n\n{{event}} için kabul edildiniz. Katılımınızı {{deadline}} tarihine kadar onaylayın: {{url}}" },
   "application.rejected": { subject: "Başvuru sonucu", body: "Merhaba {{name}},\n\nBu yıl başvurunuzu kabul edemedik. Sonraki etkinliklerde başvurunuza öncelik tanınacaktır." },
