@@ -1141,3 +1141,12 @@ model MealPlan {
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
+
+// ───────────── Hız sınırı ─────────────
+
+/// Sabit pencereli sayaç (giriş, sıfırlama, API). Sunucusuz ortamda da kalıcı.
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
