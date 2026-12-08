@@ -8,7 +8,7 @@ export const metadata = { title: "Giriş" };
 async function Notice({ searchParams }: { searchParams: Promise<{ durum?: string }> }) {
   const { durum } = await searchParams;
   if (durum !== "sifre-guncellendi") return null;
-  return <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">Şifreniz güncellendi, giriş yapabilirsiniz.</p>;
+  return <p role="status" className="pixel-corners mb-4 border-l-4 border-lime bg-lime/10 p-3 text-sm text-ink">Şifreniz güncellendi, giriş yapabilirsiniz.</p>;
 }
 
 export default function Page({ searchParams }: PageProps<"/giris">) {
