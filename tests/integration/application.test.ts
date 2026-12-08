@@ -62,6 +62,14 @@ describe("başvuru", () => {
       eventId, studentNo, fullName: "Sentetik Öğrenci", phone: "05551234567", departmentId, grade: 2, gpa: 3.2, category: "PROGRAMMER", transcriptFileId: fileId,
     })).rejects.toMatchObject({ code: "CONFLICT" });
   });
+  it("başvuru süresi bitince veya karar verilince başvuru düzenlenemez", async () => {
+    const eid = await newEvent();
+    const a = await applicant(eid);
+    const body = { eventId: eid, studentNo: a.studentNo, fullName: "Yeni Ad", phone: "05551234567", departmentId, grade: 3, gpa: 3.5, category: "PROGRAMMER", transcriptFileId: a.fileId };
+    await appSvc.updateMyApplication(a.p, a.app.id, body); // süre içinde: başarılı
+    await db.eventPhase.updateMany({ where: { eventId: eid, type: "APPLICATION" }, data: { endsAt: new Date(Date.now() - 1000) } });
+    await expect(appSvc.updateMyApplication(a.p, a.app.id, body)).rejects.toMatchObject({ code: "CONFLICT" });
+  });
   it("üniversite dışı e-posta başvuramaz", async () => {
     const u = await db.user.create({ data: { email: `${uid()}@gmail.com`, fullName: "X", emailVerifiedAt: new Date() } });
     users.push(u.id);
