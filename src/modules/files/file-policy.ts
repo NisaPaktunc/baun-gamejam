@@ -2,6 +2,8 @@
 export const FILE_KINDS = {
   transcript: { mimes: ["application/pdf"], maxBytes: 10 * 1024 * 1024, visibility: "PRIVATE" },
   image: { mimes: ["image/png", "image/jpeg", "image/webp"], maxBytes: 5 * 1024 * 1024, visibility: "PUBLIC" },
+  gamebuild: { mimes: ["application/zip"], maxBytes: 100 * 1024 * 1024, visibility: "PRIVATE" },
+  media: { mimes: ["image/png", "image/jpeg", "image/webp"], maxBytes: 10 * 1024 * 1024, visibility: "PUBLIC" },
   material: { mimes: ["application/pdf", "image/png", "image/jpeg", "application/zip"], maxBytes: 50 * 1024 * 1024, visibility: "PRIVATE" },
 } as const;
 
