@@ -99,3 +99,32 @@ export async function submitFeedback(p: Principal | null, input: unknown) {
     update: { rating: d.rating, comment: d.comment },
   });
 }
+
+/** Eğitmen/yardımcının görevli olduğu oturumlar (yalnızca kendisi). */
+export async function mySessions(p: Principal | null) {
+  requireAuth(p);
+  return db.trainingSession.findMany({
+    where: { staff: { some: { userId: p.id } } },
+    orderBy: { startsAt: "asc" },
+    select: { id: true, title: true, location: true, startsAt: true, plannedMinutes: true, actualMinutes: true, approvedAt: true, event: { select: { name: true } } },
+  });
+}
+
+/** Yoklama ekranı: oturum, katılımcı listesi ve mevcut durumları. Yetki: organizatör veya oturum görevlisi. */
+export async function sessionRoster(p: Principal | null, sessionId: string) {
+  const s = await loadSession(sessionId);
+  assertCanRunSession(p, s);
+  const [session, participants, records] = await Promise.all([
+    db.trainingSession.findUniqueOrThrow({ where: { id: sessionId }, select: { id: true, title: true, location: true, startsAt: true, plannedMinutes: true, event: { select: { name: true } } } }),
+    db.roleAssignment.findMany({ where: { eventId: s.eventId, role: "PARTICIPANT" }, select: { user: { select: { id: true, fullName: true } } }, orderBy: { user: { fullName: "asc" } } }),
+    db.attendance.findMany({ where: { sessionId }, select: { userId: true, status: true, method: true } }),
+  ]);
+  const rec = new Map(records.map((r) => [r.userId, r]));
+  return { session, roster: participants.map(({ user }) => ({ id: user.id, name: user.fullName, status: rec.get(user.id)?.status ?? null, method: rec.get(user.id)?.method ?? null })) };
+}
+
+/** Oturuma atanabilecek eğitim görevlileri (organizatör ekranı). */
+export async function eventStaff(p: Principal | null, eventId: string) {
+  authorize(p, "training.manage", eventId);
+  return db.roleAssignment.findMany({ where: { eventId, role: { in: ["INSTRUCTOR", "ASSISTANT_INSTRUCTOR"] } }, select: { role: true, user: { select: { id: true, fullName: true } } } });
+}

@@ -175,3 +175,35 @@ export async function voteCounts(eventId: string) {
 }
 
 export const isJury = (p: Principal | null, eventId: string) => hasRole(p, "JURY", eventId);
+
+/** Jüri kuyruğu: jüri olduğu etkinliklerdeki kesinleşmiş oyunlar, kriterler ve yalnızca kendi değerlendirmeleri. */
+export async function juryQueue(p: Principal | null) {
+  requireAuth(p);
+  const eventIds = p.roles.filter((r) => r.role === "JURY" && r.eventId).map((r) => r.eventId as string);
+  if (!eventIds.length) return [];
+  const events = await db.event.findMany({
+    where: { id: { in: eventIds } },
+    orderBy: { year: "desc" },
+    select: {
+      id: true, name: true,
+      juryCriteria: { orderBy: { order: "asc" }, select: { id: true, name: true, weight: true, minScore: true, maxScore: true } },
+      games: { where: { finalVersionId: { not: null } }, orderBy: { title: "asc" }, select: { id: true, slug: true, title: true, genre: true, team: { select: { name: true } } } },
+    },
+  });
+  const evals = await db.juryEvaluation.findMany({ where: { juryId: p.id, game: { eventId: { in: eventIds } } }, select: { gameId: true, status: true, feedback: true, scores: { select: { criterionId: true, score: true } } } });
+  const byGame = new Map(evals.map((e) => [e.gameId, e]));
+  return events.map((e) => ({
+    ...e,
+    juryCriteria: e.juryCriteria.map((c) => ({ ...c, weight: Number(c.weight) })),
+    games: e.games.map((g) => {
+      const ev = byGame.get(g.id);
+      return { ...g, status: ev?.status ?? null, feedback: ev?.feedback ?? "", scores: Object.fromEntries((ev?.scores ?? []).map((s) => [s.criterionId, Number(s.score)])) };
+    }),
+  }));
+}
+
+export async function juryCriteriaFor(p: Principal | null, eventId: string) {
+  authorize(p, "event.manage", eventId);
+  const cs = await db.juryCriterion.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { name: true, weight: true, minScore: true, maxScore: true } });
+  return cs.map((c) => ({ ...c, weight: Number(c.weight) }));
+}

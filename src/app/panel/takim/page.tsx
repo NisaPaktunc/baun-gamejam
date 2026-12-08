@@ -80,7 +80,7 @@ async function Workspace() {
           <MiniForm action={taskAction} submit="Görev ekle" className="mt-4 flex flex-wrap items-center gap-2">
             <input type="hidden" name="teamId" value={t.id} />
             <input name="title" required minLength={2} maxLength={200} placeholder="Yeni görev…" className={`${input} min-w-48 flex-1`} aria-label="Görev başlığı" />
-            <select name="assigneeId" className={`${input} w-auto`} aria-label="Atanan kişi">
+            <select name="assigneeId" className={`${input} w-auto!`} aria-label="Atanan kişi">
               <option value="">Atanmamış</option>
               {t.members.map((m) => <option key={m.userId} value={m.userId}>{nameOf(m.userId)}</option>)}
             </select>

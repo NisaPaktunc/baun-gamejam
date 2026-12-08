@@ -2,16 +2,34 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getPrincipal, requireUserPage } from "@/lib/auth/current";
 import { managedEvents } from "@/modules/event/event.service";
-import { Badge, Empty, PageShell } from "@/components/ui";
+import { Badge, Empty, PageShell, Panel, inputCls } from "@/components/ui";
+import { can } from "@/lib/authz";
+import { MiniForm } from "@/components/mini-form";
+import { createEventAction } from "./actions";
 
 export const metadata = { title: "Yönetim" };
 const ST: Record<string, { l: string; t: "lime" | "muted" | "violet" }> = { DRAFT: { l: "Taslak", t: "muted" }, PUBLISHED: { l: "Yayında", t: "lime" }, ARCHIVED: { l: "Arşiv", t: "violet" } };
 
 async function List() {
   await requireUserPage();
-  const events = await managedEvents(await getPrincipal());
-  if (!events.length) return <Empty>Yönettiğin bir etkinlik yok.</Empty>;
+  const p = await getPrincipal();
+  const events = await managedEvents(p);
+  const creator = can(p, "event.create");
   return (
+    <div className="space-y-6">
+    {creator && (
+      <Panel title="Yeni etkinlik">
+        <MiniForm action={createEventAction} submit="Etkinliği oluştur (taslak)" className="grid gap-3 md:grid-cols-2">
+          <input name="name" required minLength={3} placeholder="Ad (ör. BAÜN Game Jam 2028)" className={inputCls} aria-label="Ad" />
+          <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="adres (ör. game-jam-2028)" className={inputCls} aria-label="Adres" />
+          <input name="year" type="number" required min={2000} max={2100} defaultValue={new Date().getFullYear() + 1} className={inputCls} aria-label="Yıl" />
+          <select name="copyFrom" className={inputCls} aria-label="Ayarları kopyala"><option value="">Ayarları kopyalama</option>{events.map((e) => <option key={e.id} value={e.id}>Ayarları kopyala: {e.name}</option>)}</select>
+          <input name="location" placeholder="Yer" className={inputCls} aria-label="Yer" />
+          <textarea name="description" required rows={2} placeholder="Kısa açıklama" className={`${inputCls} md:col-span-2`} aria-label="Açıklama" />
+        </MiniForm>
+      </Panel>
+    )}
+    {!events.length ? <Empty>Yönettiğin bir etkinlik yok.</Empty> : (
     <ul className="grid gap-4 md:grid-cols-2">
       {events.map((e) => (
         <li key={e.id}>
@@ -26,6 +44,8 @@ async function List() {
         </li>
       ))}
     </ul>
+    )}
+    </div>
   );
 }
 

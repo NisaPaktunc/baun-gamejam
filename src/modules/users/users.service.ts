@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
@@ -59,4 +60,18 @@ export async function updateOwnProfile(p: Principal | null, input: unknown) {
     data: { fullName: data.fullName, phone: data.phone || null, bio: data.bio },
     select: { id: true, fullName: true, phone: true, bio: true },
   });
+}
+
+/** Yönetici kullanıcı listesi: arama + sayfalama; şifre özeti vb. hassas alanlar seçilmez. */
+export async function listUsers(p: Principal | null, input: unknown) {
+  authorize(p, "user.manage");
+  const f = z.object({ q: z.string().trim().max(100).optional(), page: z.coerce.number().int().min(1).default(1) }).parse(input ?? {});
+  const where = f.q ? { OR: [{ fullName: { contains: f.q, mode: "insensitive" as const } }, { email: { contains: f.q, mode: "insensitive" as const } }] } : {};
+  const [total, users, events] = await Promise.all([
+    db.user.count({ where }),
+    db.user.findMany({ where, orderBy: { createdAt: "desc" }, skip: (f.page - 1) * 25, take: 25,
+      select: { id: true, fullName: true, email: true, isActive: true, lockedUntil: true, createdAt: true, roles: { select: { role: true, eventId: true, event: { select: { name: true } } } } } }),
+    db.event.findMany({ orderBy: { year: "desc" }, select: { id: true, name: true } }),
+  ]);
+  return { total, page: f.page, pages: Math.max(1, Math.ceil(total / 25)), users, events };
 }

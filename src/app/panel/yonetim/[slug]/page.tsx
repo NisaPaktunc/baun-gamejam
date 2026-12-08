@@ -53,7 +53,7 @@ async function Overview({ params }: { params: Promise<{ slug: string }> }) {
         <Panel title="Yayın durumu" className="lg:col-span-5">
           <MiniForm action={statusAction} submit="Durumu güncelle" className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="eventId" value={e.id} />
-            <select name="status" defaultValue={e.status} className={`${inputCls} w-auto`} aria-label="Durum">
+            <select name="status" defaultValue={e.status} className={`${inputCls} w-auto!`} aria-label="Durum">
               <option value="DRAFT">Taslak</option><option value="PUBLISHED">Yayında</option><option value="ARCHIVED">Arşiv</option>
             </select>
           </MiniForm>

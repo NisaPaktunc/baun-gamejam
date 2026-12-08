@@ -10,6 +10,8 @@ import { applyGeneration, moveMember, previewTeams } from "@/modules/team/team.s
 import { extendJam, setJamTheme } from "@/modules/jam/jam.service";
 import { createAnnouncement } from "@/modules/announce/announce.service";
 import { issueCertificates } from "@/modules/certificate/certificate.service";
+import { createSession } from "@/modules/training/training.service";
+import { setJuryCriteria } from "@/modules/jury/jury.service";
 
 const s = (fd: FormData, k: string) => { const v = fd.get(k); return typeof v === "string" && v.trim() !== "" ? v : undefined; };
 const id = z.string().cuid();
@@ -85,5 +87,22 @@ export async function scoreAction(_: ActionState, fd: FormData) {
 }
 export async function moveMemberAction(_: ActionState, fd: FormData) {
   const r = await runAction(async () => { await moveMember(await getPrincipal(), { eventId: s(fd, "eventId"), userId: s(fd, "userId"), toTeamId: s(fd, "toTeamId"), reason: s(fd, "reason") }); });
+  refresh(); return r;
+}
+export async function sessionAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => {
+    const staff = fd.getAll("staff").filter((x): x is string => typeof x === "string").map((v) => { const [userId, role] = v.split(":"); return { userId, role }; });
+    await createSession(await getPrincipal(), {
+      eventId: s(fd, "eventId"), title: s(fd, "title"), description: s(fd, "description"), location: s(fd, "location"),
+      startsAt: trDate(s(fd, "startsAt")), plannedMinutes: Number(s(fd, "plannedMinutes")), staff,
+    });
+  });
+  refresh(); return r;
+}
+export async function juryCriteriaAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => {
+    const criteria = [0, 1, 2, 3, 4, 5].map((i) => ({ name: s(fd, `n${i}`), weight: Number(s(fd, `w${i}`)), minScore: Number(s(fd, `min${i}`) ?? 0), maxScore: Number(s(fd, `max${i}`) ?? 10) })).filter((c) => c.name);
+    await setJuryCriteria(await getPrincipal(), { eventId: s(fd, "eventId"), criteria });
+  });
   refresh(); return r;
 }

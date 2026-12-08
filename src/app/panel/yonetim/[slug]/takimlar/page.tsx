@@ -57,8 +57,8 @@ async function Teams({ params }: { params: Promise<{ slug: string }> }) {
           <Panel title="Gerekçeli üye taşıma">
             <MiniForm action={moveMemberAction} submit="Taşı" className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="eventId" value={e.id} />
-              <select name="userId" required className={`${inputCls} w-auto`} aria-label="Üye">{b.teams.flatMap((x) => x.members.map((m) => <option key={m.userId} value={m.userId}>{m.user.fullName} ({x.name})</option>))}</select>
-              <select name="toTeamId" required className={`${inputCls} w-auto`} aria-label="Hedef takım">{b.teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <select name="userId" required className={`${inputCls} w-auto!`} aria-label="Üye">{b.teams.flatMap((x) => x.members.map((m) => <option key={m.userId} value={m.userId}>{m.user.fullName} ({x.name})</option>))}</select>
+              <select name="toTeamId" required className={`${inputCls} w-auto!`} aria-label="Hedef takım">{b.teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <input name="reason" required minLength={5} placeholder="Gerekçe" className={`${inputCls} max-w-xs`} aria-label="Gerekçe" />
             </MiniForm>
           </Panel>

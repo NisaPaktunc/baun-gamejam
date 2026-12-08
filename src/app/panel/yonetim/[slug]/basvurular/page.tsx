@@ -25,14 +25,14 @@ async function Applications({ params, searchParams }: { params: Promise<{ slug: 
     <div className="space-y-6">
       <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
         <form className="flex flex-wrap gap-2" role="search">
-          <input name="q" defaultValue={sp.q} placeholder="Ad veya öğrenci no" aria-label="Ara" className={`${inputCls} w-56`} />
-          <select name="durum" defaultValue={sp.durum ?? ""} aria-label="Durum" className={`${inputCls} w-auto`}>
+          <input name="q" defaultValue={sp.q} placeholder="Ad veya öğrenci no" aria-label="Ara" className={`${inputCls} w-56!`} />
+          <select name="durum" defaultValue={sp.durum ?? ""} aria-label="Durum" className={`${inputCls} w-auto!`}>
             <option value="">Tüm durumlar</option>{Object.entries(STATUS_TR).filter(([k]) => ["SUBMITTED", "UNDER_REVIEW", "ACCEPTED", "WAITLISTED", "REJECTED", "WITHDRAWN"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
-          <select name="kategori" defaultValue={sp.kategori ?? ""} aria-label="Kategori" className={`${inputCls} w-auto`}>
+          <select name="kategori" defaultValue={sp.kategori ?? ""} aria-label="Kategori" className={`${inputCls} w-auto!`}>
             <option value="">Tüm kategoriler</option><option value="PROGRAMMER">Yazılımcı</option><option value="DESIGNER">Tasarımcı</option>
           </select>
-          <select name="sirala" defaultValue={sp.sirala ?? ""} aria-label="Sırala" className={`${inputCls} w-auto`}>
+          <select name="sirala" defaultValue={sp.sirala ?? ""} aria-label="Sırala" className={`${inputCls} w-auto!`}>
             <option value="">Yeni gelen</option><option value="puan">Puan</option><option value="gno">GNO</option>
           </select>
           <button className="btn-primary py-2">Filtrele</button>
@@ -71,7 +71,7 @@ async function Applications({ params, searchParams }: { params: Promise<{ slug: 
                       <input type="hidden" name="applicationId" value={a.id} />
                       {rc.criteria.map((c) => (
                         <label key={c.id} className="flex items-center gap-2 text-sm"><span className="flex-1">{c.name} <span className="text-muted">(/{c.maxScore}, ağırlık {c.weight})</span></span>
-                          <input type="number" name={`c.${c.id}`} min={0} max={c.maxScore} step="0.5" defaultValue={rc.myScores[a.id]?.[c.id]} className={`${inputCls} w-24`} /></label>
+                          <input type="number" name={`c.${c.id}`} min={0} max={c.maxScore} step="0.5" defaultValue={rc.myScores[a.id]?.[c.id]} className={`${inputCls} w-24!`} /></label>
                       ))}
                       <textarea name="note" rows={2} maxLength={2000} placeholder="Notun (yalnızca sen görürsün)" defaultValue={rc.myNotes[a.id] ?? ""} className={inputCls} aria-label="Not" />
                     </MiniForm>

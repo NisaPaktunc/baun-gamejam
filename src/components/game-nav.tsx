@@ -15,7 +15,11 @@ const ITEMS: { href: string; label: string; icon: IconName }[] = [
 
 /** Oyun menüsü gibi gezinme: masaüstünde sol şerit, mobilde alt çubuk. */
 export function GameNav({ logout }: { logout: () => Promise<void> }) {
-  const path = usePathname();
+  return <NavView path={usePathname()} logout={logout} />;
+}
+
+/** Yol bilgisi olmadan da çizilebilen menü (Suspense yedeği için). */
+export function NavView({ path, logout }: { path: string; logout: () => Promise<void> }) {
   return (
     <nav aria-label="Ana menü" className="fixed inset-x-0 bottom-0 z-30 flex justify-between gap-1 overflow-x-auto border-t border-line bg-bg/90 px-2 py-2 backdrop-blur md:inset-y-0 md:left-0 md:right-auto md:w-24 md:flex-col md:justify-start md:gap-2 md:border-r md:border-t-0 md:px-3 md:py-6">
       <Link href="/panel" className="mb-6 hidden text-center font-pixel text-xs leading-tight text-lime md:block">BAÜN<br />JAM</Link>

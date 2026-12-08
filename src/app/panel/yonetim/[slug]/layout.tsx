@@ -5,7 +5,7 @@ import { getPrincipal, requireUserPage } from "@/lib/auth/current";
 import { AppError } from "@/lib/errors";
 import { eventForManage } from "@/modules/event/event.service";
 
-const TABS = [["", "Genel"], ["basvurular", "Başvurular"], ["takimlar", "Takımlar"], ["jam", "Jam"], ["duyurular", "Duyurular"]] as const;
+const TABS = [["", "Genel"], ["basvurular", "Başvurular"], ["takimlar", "Takımlar"], ["egitim-juri", "Eğitim & jüri"], ["jam", "Jam"], ["duyurular", "Duyurular"]] as const;
 
 async function Header({ params }: { params: Promise<{ slug: string }> }) {
   await requireUserPage();
