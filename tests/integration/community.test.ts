@@ -68,7 +68,7 @@ describe("medya", () => {
   });
 });
 
-describe("sertifika (kabul testi 20)", () => {
+describe("sertifika (kabul testi 22)", () => {
   it("koşula göre üretilir, PDF oluşur, QR ile doğrulanır; iptal edilen belge geçersizdir", async () => {
     expect((await cert.issueCertificates(org, eventId)).created).toBe(await db.roleAssignment.count({ where: { eventId, role: "PARTICIPANT" } }));
     expect((await cert.issueCertificates(org, eventId)).created).toBe(0);
