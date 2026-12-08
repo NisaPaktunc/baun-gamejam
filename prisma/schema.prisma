@@ -55,6 +55,7 @@ model User {
   payouts       Payout[]
   certificates  Certificate[]
   files         FileObject[]     @relation("FileOwner")
+  avatar        Avatar?
 }
 
 /// Aynı kişide birden çok rol; eventId null ise global (ör. SYSTEM_ADMIN).
@@ -1150,4 +1151,44 @@ model RateLimitBucket {
   key     String   @id
   count   Int
   resetAt DateTime
+}
+
+// ---------- Avatar & ilerleme ----------
+
+model Avatar {
+  userId         String   @id
+  name           String
+  base           String
+  skin           String
+  hair           String
+  hairColor      String
+  eyes           String
+  brows          String
+  top            String
+  topColor       String
+  bottom         String
+  bottomColor    String
+  shoes          String
+  accessory      String
+  accessoryColor String
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Kozmetik kilitleri: tabloda olmayan parça herkese açıktır.
+model CosmeticUnlock {
+  itemKey       String @id
+  requiredLevel Int
+}
+
+/// Tek satırlık platform ilerleme ayarı (XP ağırlıkları ve seviye eşikleri).
+model ProgressionConfig {
+  id               Int   @id @default(1)
+  xpPerAttendance  Int   @default(10)
+  xpPerTeam        Int   @default(50)
+  xpPerGame        Int   @default(100)
+  xpPerCertificate Int   @default(30)
+  levelThresholds  Int[]
+  titles           Json
 }
