@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Transkript (10 MB) ve oyun paketi (100 MB) server action ile yüklenir. Vercel tek istekte ~4.5 MB ile sınırlar (docs/limitations.md).
+  experimental: { serverActions: { bodySizeLimit: "100mb" } },
   turbopack: {
     rules: {
       "*.css": {

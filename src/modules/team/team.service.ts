@@ -132,3 +132,10 @@ export async function generationHistory(p: Principal | null, eventId: string) {
   authorize(p, "team.manage", eventId);
   return db.teamGeneration.findMany({ where: { eventId }, orderBy: { createdAt: "desc" }, select: { id: true, seed: true, applied: true, reason: true, createdAt: true, snapshot: true } });
 }
+
+/** Kullanıcının yayındaki etkinlikteki takımı (yoksa null). Hedef kullanıcı istemciden alınmaz. */
+export async function myActiveTeamId(p: Principal | null) {
+  requireAuth(p);
+  const m = await db.teamMember.findFirst({ where: { userId: p.id, team: { event: { status: "PUBLISHED" } } }, orderBy: { joinedAt: "desc" }, select: { teamId: true, eventId: true } });
+  return m;
+}

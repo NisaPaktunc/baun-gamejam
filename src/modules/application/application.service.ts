@@ -325,3 +325,32 @@ export async function refreshGithub(p: Principal | null, applicationId: string, 
   if (snap) await db.application.update({ where: { id: applicationId }, data: { githubSnapshot: snap } });
   return snap;
 }
+
+/** Başvuru formu bağlamı: açık mı, bölümler, dinamik alanlar ve kullanıcının mevcut başvurusu (yalnızca kendisi). */
+export async function applicationFormContext(p: Principal | null, slug: string) {
+  requireAuth(p);
+  const e = await db.event.findUnique({
+    where: { slug },
+    select: { id: true, name: true, status: true, settings: true, phases: { where: { type: "APPLICATION" }, select: { startsAt: true, endsAt: true } }, formFields: { orderBy: { order: "asc" }, select: { key: true, label: true, type: true, required: true, options: true } } },
+  });
+  if (!e || e.status !== "PUBLISHED") throw new AppError("NOT_FOUND", "Etkinlik bulunamadı.");
+  const now = new Date();
+  const ph = e.phases[0];
+  const settings = parseSettings(e.settings);
+  const [faculties, mine] = await Promise.all([
+    db.faculty.findMany({ orderBy: { name: "asc" }, select: { name: true, departments: { orderBy: { name: "asc" }, select: { id: true, name: true } } } }),
+    db.application.findFirst({
+      where: { eventId: e.id, userId: p.id },
+      select: { id: true, status: true, studentNo: true, fullName: true, phone: true, departmentId: true, grade: true, gpa: true, category: true, transcriptFileId: true, githubUrl: true, portfolioUrl: true, experience: true, technologies: true, motivation: true, extra: true },
+    }),
+  ]);
+  const open = !!ph && now >= ph.startsAt && now <= ph.endsAt;
+  return {
+    event: { id: e.id, name: e.name, deadline: ph?.endsAt ?? null },
+    open,
+    canEdit: open && (!mine || (mine.status === "SUBMITTED" && settings.application.allowUpdateUntilDeadline)),
+    transcriptMaxMb: settings.application.transcriptMaxMb,
+    faculties, formFields: e.formFields,
+    mine: mine && { ...mine, gpa: Number(mine.gpa), extra: (mine.extra ?? {}) as Record<string, string> },
+  };
+}
