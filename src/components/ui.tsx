@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type React from "react";
 import type { ReactNode } from "react";
 
 /** Panel sayfalarının ortak iskeleti: piksel eyebrow + büyük başlık + sağda eylemler. */
@@ -84,3 +85,25 @@ export const fmtDay = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: 
 
 /** Form girdisi sınıfı (sunucu ve istemci bileşenlerinde kullanılabilir). */
 export const inputCls = "pixel-corners w-full bg-bg-2 px-3 py-2.5 text-ink outline-none placeholder:text-muted/60 focus-visible:ring-2 focus-visible:ring-lime file:mr-3 file:border-0 file:bg-violet file:px-3 file:py-1 file:text-ink";
+
+/** datetime-local alanı için Türkiye saatinde "YYYY-MM-DDTHH:mm". */
+export function toTrInput(d: Date | null | undefined) {
+  if (!d) return "";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
+  return (
+    <div className="surface p-4">
+      <p className="font-pixel text-[0.65rem] uppercase tracking-wider text-muted">{label}</p>
+      <p className="mt-1 font-display text-3xl font-bold">{value}</p>
+      {sub && <p className="text-xs text-muted">{sub}</p>}
+    </div>
+  );
+}
+
+export const ROLE_TR: Record<string, string> = {
+  SYSTEM_ADMIN: "Sistem yöneticisi", ORGANIZER: "Organizatör", INSTRUCTOR: "Eğitmen", ASSISTANT_INSTRUCTOR: "Yardımcı eğitmen",
+  JURY: "Jüri", PARTICIPANT: "Katılımcı", APPLICANT: "Başvuru sahibi",
+};

@@ -1,0 +1,89 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { AppError } from "@/lib/errors";
+import { runAction, type ActionState } from "@/lib/action";
+import { getPrincipal } from "@/lib/auth/current";
+import { setPhases, setStatus } from "@/modules/event/event.service";
+import { decide, finalizeSelection, scoreApplication } from "@/modules/application/application.service";
+import { applyGeneration, moveMember, previewTeams } from "@/modules/team/team.service";
+import { extendJam, setJamTheme } from "@/modules/jam/jam.service";
+import { createAnnouncement } from "@/modules/announce/announce.service";
+import { issueCertificates } from "@/modules/certificate/certificate.service";
+
+const s = (fd: FormData, k: string) => { const v = fd.get(k); return typeof v === "string" && v.trim() !== "" ? v : undefined; };
+const id = z.string().cuid();
+/** datetime-local değeri Türkiye saatidir (UTC+3); sunucuda doğru ana çevrilir. */
+const trDate = (v?: string) => (v ? new Date(`${v}:00+03:00`) : undefined);
+const refresh = () => revalidatePath("/panel/yonetim", "layout");
+
+export async function statusAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await setStatus(await getPrincipal(), { eventId: s(fd, "eventId"), status: s(fd, "status") }); });
+  refresh(); return r;
+}
+export async function phasesAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => {
+    const phases = (["APPLICATION", "TRAINING", "JAM", "RESULTS"] as const)
+      .map((type) => ({ type, startsAt: trDate(s(fd, `${type}.start`)), endsAt: trDate(s(fd, `${type}.end`)) }))
+      .filter((p) => p.startsAt && p.endsAt);
+    await setPhases(await getPrincipal(), { eventId: s(fd, "eventId"), phases });
+  });
+  refresh(); return r;
+}
+export async function decideAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await decide(await getPrincipal(), { applicationId: s(fd, "applicationId"), decision: s(fd, "decision"), reason: s(fd, "reason") }); });
+  refresh(); return r;
+}
+export async function finalizeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let msg = "";
+  const r = await runAction(async () => {
+    const res = await finalizeSelection(await getPrincipal(), id.parse(s(fd, "eventId")));
+    msg = `${res.accepted} kabul, ${res.waitlisted} yedek.`;
+  });
+  refresh(); return r?.ok ? { ok: true, error: undefined, fieldErrors: { info: msg } } : r;
+}
+export async function previewTeamsAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await previewTeams(await getPrincipal(), id.parse(s(fd, "eventId"))); });
+  refresh(); return r;
+}
+export async function applyTeamsAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await applyGeneration(await getPrincipal(), id.parse(s(fd, "generationId")), s(fd, "reason")); });
+  refresh(); return r;
+}
+export async function themeAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await setJamTheme(await getPrincipal(), { eventId: s(fd, "eventId"), theme: s(fd, "theme"), revealAt: trDate(s(fd, "revealAt")), submissionEnd: trDate(s(fd, "submissionEnd")) }); });
+  refresh(); return r;
+}
+export async function extendAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => {
+    const until = trDate(s(fd, "until"));
+    if (!until) throw new AppError("VALIDATION", "Yeni bitiş tarihini seçin.");
+    await extendJam(await getPrincipal(), id.parse(s(fd, "eventId")), until, z.string().trim().min(5).parse(s(fd, "reason")));
+  });
+  refresh(); return r;
+}
+export async function announceAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => {
+    await createAnnouncement(await getPrincipal(), {
+      eventId: s(fd, "eventId"), title: s(fd, "title"), body: s(fd, "body"), audience: fd.getAll("audience").filter((x) => typeof x === "string"),
+      sendEmail: fd.get("sendEmail") === "on", publishAt: trDate(s(fd, "publishAt")),
+    });
+  });
+  refresh(); return r;
+}
+export async function certificatesAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let n = 0;
+  const r = await runAction(async () => { const res = await issueCertificates(await getPrincipal(), id.parse(s(fd, "eventId"))); n = res.created; });
+  refresh(); return r?.ok ? { ok: true, fieldErrors: { info: `${n} belge düzenlendi.` } } : r;
+}
+export async function scoreAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => {
+    const scores = [...fd.entries()].filter(([k, v]) => k.startsWith("c.") && typeof v === "string" && v !== "").map(([k, v]) => ({ criterionId: k.slice(2), score: Number(v) }));
+    await scoreApplication(await getPrincipal(), { applicationId: s(fd, "applicationId"), scores, note: s(fd, "note") });
+  });
+  refresh(); return r;
+}
+export async function moveMemberAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await moveMember(await getPrincipal(), { eventId: s(fd, "eventId"), userId: s(fd, "userId"), toTeamId: s(fd, "toTeamId"), reason: s(fd, "reason") }); });
+  refresh(); return r;
+}

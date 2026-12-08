@@ -17,7 +17,15 @@ const dt = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "numeric", 
 
 async function Dashboard() {
   const user = await requireUserPage();
-  const d = await getParticipantDashboard(await getPrincipal());
+  const principal = await getPrincipal();
+  const d = await getParticipantDashboard(principal);
+  const has = (...r: string[]) => !!principal?.roles.some((x) => r.includes(x.role));
+  const staff = [
+    has("SYSTEM_ADMIN", "ORGANIZER") && { href: "/panel/yonetim", label: "Etkinlik yönetimi" },
+    has("INSTRUCTOR", "ASSISTANT_INSTRUCTOR") && { href: "/panel/egitim", label: "Eğitimlerim" },
+    has("JURY") && { href: "/panel/juri", label: "Jüri değerlendirme" },
+    has("SYSTEM_ADMIN") && { href: "/panel/kullanicilar", label: "Kullanıcılar" },
+  ].filter(Boolean) as { href: string; label: string }[];
   const avatar = d.avatar ?? fallbackAvatar(user.id);
   const heroName = d.avatar?.name ?? user.fullName.split(" ")[0];
   const p = d.progress;
@@ -70,6 +78,13 @@ async function Dashboard() {
           </div>
         </div>
       </section>
+
+      {staff.length > 0 && (
+        <nav aria-label="Görev menüsü" className="flex flex-wrap items-center gap-2">
+          <span className="eyebrow mr-2">Görevli menüsü</span>
+          {staff.map((x) => <Link key={x.href} href={x.href} className="btn-ghost">{x.label} ▸</Link>)}
+        </nav>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* JAM geri sayımı: dramatik, geniş */}

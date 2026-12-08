@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { SiteHeader } from "@/components/ui";
+import { SiteHeader, fmtDay } from "@/components/ui";
 import { verifyCertificate } from "@/modules/certificate/certificate.service";
 
 export const metadata = { title: "Belge doğrulama" };
@@ -13,7 +13,7 @@ async function Result({ params }: { params: Promise<{ serial: string }> }) {
     <div role="status" className="pixel-corners bg-lime/10 p-4 text-ink">
       <p className="font-pixel text-lime">✓ Geçerli belge</p>
       <p>{r.name} · {r.event}</p>
-      <p className="text-sm">Belge no: {r.serial} · {r.issuedAt.toLocaleDateString("tr-TR")}</p>
+      <p className="text-sm">Belge no: {r.serial} · {fmtDay.format(r.issuedAt)}</p>
     </div>
   );
 }

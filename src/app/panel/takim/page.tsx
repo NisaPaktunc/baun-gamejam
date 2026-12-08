@@ -7,7 +7,7 @@ import { avatarsFor } from "@/modules/avatar/avatar.service";
 import { PixelAvatar } from "@/components/pixel-avatar";
 import { JamClock } from "@/components/jam-clock";
 import { Badge, Empty, PageShell, Panel, fmtDate, inputCls as input } from "@/components/ui";
-import { MiniForm } from "./forms";
+import { MiniForm } from "@/components/mini-form";
 import { devlogAction, finalizeAction, gameAction, moveTaskAction, taskAction, ticketAction, versionAction } from "./actions";
 
 export const metadata = { title: "Takım alanı" };

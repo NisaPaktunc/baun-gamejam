@@ -5,7 +5,7 @@ import type { ActionState } from "@/lib/action";
 type Act = (s: ActionState, fd: FormData) => Promise<ActionState>;
 
 /** Küçük satır içi form: başarıda kendini temizler, hatayı altında gösterir. */
-export function MiniForm({ action, children, submit, className = "" }: { action: Act; children: ReactNode; submit: string; className?: string }) {
+export function MiniForm({ action, children, submit, className = "", ghost, confirm }: { action: Act; children: ReactNode; submit: string; className?: string; ghost?: boolean; confirm?: string }) {
   const ref = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState(async (s: ActionState, fd: FormData) => {
     const r = await action(s, fd);
@@ -13,11 +13,11 @@ export function MiniForm({ action, children, submit, className = "" }: { action:
     return r;
   }, null);
   return (
-    <form ref={ref} action={formAction} className={className}>
+    <form ref={ref} action={formAction} className={className} onSubmit={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault(); }}>
       {children}
-      <button disabled={pending} className="btn-primary py-2 disabled:opacity-60">{pending ? "…" : submit}</button>
+      <button disabled={pending} className={`${ghost ? "btn-ghost" : "btn-primary py-2"} disabled:opacity-60`}>{pending ? "…" : submit}</button>
       {state?.error && <p role="alert" className="w-full text-sm text-danger">{state.error}{state.fieldErrors && ` ${Object.values(state.fieldErrors).join(" ")}`}</p>}
-      {state?.ok && <p role="status" className="w-full text-sm text-lime">Kaydedildi.</p>}
+      {state?.ok && <p role="status" className="w-full text-sm text-lime">{state.fieldErrors?.info ?? "Kaydedildi."}</p>}
     </form>
   );
 }

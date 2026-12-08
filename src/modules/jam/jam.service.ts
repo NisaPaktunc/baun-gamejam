@@ -39,7 +39,7 @@ export async function extendJam(p: Principal | null, eventId: string, until: Dat
   if (until <= (t.extendedUntil ?? t.submissionEnd)) throw new AppError("VALIDATION", "Yeni bitiş mevcut bitişten sonra olmalı.");
   await db.$transaction(async (tx) => {
     await tx.jamTheme.update({ where: { eventId }, data: { extendedUntil: until } });
-    await notifyEventRole(tx, eventId, ["PARTICIPANT"], { type: "jam.extended", title: "Teslim süresi uzatıldı", body: `Yeni bitiş: ${until.toLocaleString("tr-TR")}`, link: "/takimim" });
+    await notifyEventRole(tx, eventId, ["PARTICIPANT"], { type: "jam.extended", title: "Teslim süresi uzatıldı", body: `Yeni bitiş: ${until.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}`, link: "/panel/takim" });
     await audit({ actorId: p.id, eventId, action: "jam.extend", entity: "JamTheme", entityId: eventId, meta: { until: until.toISOString(), reason } }, tx);
   });
 }

@@ -354,3 +354,18 @@ export async function applicationFormContext(p: Principal | null, slug: string) 
     mine: mine && { ...mine, gpa: Number(mine.gpa), extra: (mine.extra ?? {}) as Record<string, string> },
   };
 }
+
+/** Değerlendirme ekranı: kriterler ve değerlendiricinin kendi verdiği puan/notlar (başkalarınınki bağımsızlık için gösterilmez). */
+export async function reviewContext(p: Principal | null, eventId: string, applicationIds: string[]) {
+  authorize(p, "application.review", eventId);
+  const [criteria, scores, notes] = await Promise.all([
+    db.selectionCriterion.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { id: true, name: true, maxScore: true, weight: true } }),
+    db.applicationScore.findMany({ where: { reviewerId: p.id, applicationId: { in: applicationIds } }, select: { applicationId: true, criterionId: true, score: true } }),
+    db.reviewerNote.findMany({ where: { reviewerId: p.id, applicationId: { in: applicationIds } }, select: { applicationId: true, note: true } }),
+  ]);
+  return {
+    criteria: criteria.map((c) => ({ ...c, weight: Number(c.weight) })),
+    myScores: Object.fromEntries(applicationIds.map((a) => [a, Object.fromEntries(scores.filter((s) => s.applicationId === a).map((s) => [s.criterionId, Number(s.score)]))])),
+    myNotes: Object.fromEntries(notes.map((n) => [n.applicationId, n.note])),
+  };
+}
