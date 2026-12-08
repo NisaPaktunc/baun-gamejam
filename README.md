@@ -72,6 +72,7 @@ Tüm demo hesapların şifresi seed sırasında verilen `SEED_DEMO_PASSWORD` de�
 | `CRON_SECRET` | üretim | `/api/cron` için Bearer anahtarı |
 | `SMTP_URL`, `MAIL_FROM` | üretim | E-posta gönderimi (boşsa e-postalar yalnızca kuyrukta kalır) |
 | `STORAGE_DIR` | | Dosya depolama dizini (varsayılan `.storage`) |
+| `STORAGE_DRIVER` | Vercel | `db` ise dosyalar PostgreSQL’de saklanır (Vercel’in dosya sistemi kalıcı değildir) |
 | `GAME_ORIGIN` | önerilir | HTML5 oyunların servis edileceği ayrı alan adı |
 | `GITHUB_TOKEN` | | GitHub API hız sınırını yükseltir (opsiyonel) |
 
@@ -80,7 +81,7 @@ Gizli değerler yalnızca ortam değişkenlerinde tutulur; `.env*` dosyaları de
 ## Canlıya alma
 
 1. PostgreSQL oluşturun (ör. Neon) ve `DATABASE_URL`'i alın.
-2. Depoyu Vercel'e bağlayın; yukarıdaki değişkenleri **Production** ortamına girin.
+2. Depoyu Vercel'e bağlayın; yukarıdaki değişkenleri **Production** ortamına girin (`STORAGE_DRIVER=db` dahil).
 3. Build komutu: `prisma migrate deploy && next build`.
 4. `vercel.json` cron'u `/api/cron`'u günde bir çağırır; 10 dakikalık sıklık için `.github/workflows/cron.yml` kullanılır (repo secret: `APP_URL`, `CRON_SECRET`; repo değişkeni `CRON_ENABLED=true`).
 5. İlk kurulumda bir kez `npm run db:seed` (veya yalnızca yönetici hesabı) çalıştırın.
