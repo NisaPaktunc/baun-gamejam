@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
+import { toCsv } from "@/lib/csv";
 import { authorize, requireAuth, type Principal } from "@/lib/authz";
 import { parseSettings } from "@/modules/event/event.service";
 import { enqueueEmail } from "@/modules/notify/outbox";
@@ -310,14 +311,8 @@ export async function exportApplicationsCsv(p: Principal | null, eventId: string
     orderBy: [{ category: "asc" }, { finalScore: { sort: "desc", nulls: "last" } }],
     select: { fullName: true, studentNo: true, email: true, grade: true, gpa: true, category: true, status: true, isReserve: true, finalScore: true, department: { select: { name: true, faculty: { select: { name: true } } } } },
   });
-  const cell = (v: unknown) => {
-    let s = v == null ? "" : String(v);
-    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    return `"${s.replace(/"/g, '""')}"`;
-  };
   const head = ["Ad Soyad", "Öğrenci No", "E-posta", "Fakülte", "Bölüm", "Sınıf", "GNO", "Kategori", "Durum", "Yedek", "Puan"];
-  const lines = rows.map((r) => [r.fullName, r.studentNo, r.email, r.department.faculty.name, r.department.name, r.grade, r.gpa, r.category, r.status, r.isReserve ? "Evet" : "", r.finalScore].map(cell).join(","));
-  return "﻿" + [head.map(cell).join(","), ...lines].join("\r\n");
+  return toCsv([head, ...rows.map((r) => [r.fullName, r.studentNo, r.email, r.department.faculty.name, r.department.name, r.grade, r.gpa, r.category, r.status, r.isReserve ? "Evet" : "", r.finalScore])]);
 }
 
 /** GitHub özetini yeniler; servis kesintisinde mevcut veriyi korur. */
