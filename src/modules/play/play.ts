@@ -6,7 +6,7 @@ import { safeEqual } from "@/lib/crypto";
 import { storage } from "@/modules/files/storage";
 
 /**
- * HTML5 oyun izolasyonu (kabul testi 22):
+ * HTML5 oyun izolasyonu (kabul testi 23):
  * - Oyun dosyaları sunucuda ÇALIŞTIRILMAZ; yalnızca zip içinden statik olarak servis edilir.
  * - Yanıtlar `Content-Security-Policy: sandbox allow-scripts ...` ile opak kökende çalışır:
  *   uygulamanın çerezlerine, localStorage'ına ve oturumlu API'lerine erişemez.

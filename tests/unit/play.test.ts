@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { safeEntryPath, SANDBOX_HEADERS, signPlayToken, verifyPlayToken } from "@/modules/play/play";
 import { newSerial } from "@/modules/certificate/certificate.service";
 
-describe("HTML5 oyun izolasyonu (kabul testi 22)", () => {
+describe("HTML5 oyun izolasyonu (kabul testi 23)", () => {
   it("imzalı bağlantı doğrulanır; değiştirilmiş veya süresi geçmiş bağlantı reddedilir", () => {
     const t = signPlayToken("ver123");
     expect(verifyPlayToken(t)).toBe("ver123");

@@ -58,7 +58,7 @@ export async function issueCertificates(p: Principal | null, eventId: string) {
   return { created };
 }
 
-/** Herkese açık doğrulama: yalnızca belge geçerliliği, ad ve etkinlik (başka kişisel veri yok). İptal edilen belge geçersizdir (kabul testi 20). */
+/** Herkese açık doğrulama: yalnızca belge geçerliliği, ad ve etkinlik (başka kişisel veri yok). İptal edilen belge geçersizdir (kabul testi 22). */
 export async function verifyCertificate(serial: string) {
   const c = await db.certificate.findUnique({
     where: { serial: serial.trim().toUpperCase() },

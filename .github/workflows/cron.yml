@@ -1,0 +1,12 @@
+name: Zamanlanmış işler
+# Vercel Hobby planında cron günde bir çalışır; e-posta kuyruğu ve davet süreleri için 10 dakikada bir tetikler.
+# Gerekli repo secret'ları: APP_URL, CRON_SECRET
+on:
+  schedule: [{ cron: "*/10 * * * *" }]
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    if: ${{ vars.CRON_ENABLED == 'true' }}
+    steps:
+      - run: curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/cron"

@@ -250,6 +250,7 @@ erDiagram
     Role_list audience
     Boolean sendEmail
     DateTime publishAt
+    DateTime deliveredAt "nullable"
     String createdById FK
     DateTime createdAt
   }
@@ -671,5 +672,10 @@ erDiagram
     String meal
     Int headcount
     String note "nullable"
+  }
+  RateLimitBucket {
+    String key PK
+    Int count
+    DateTime resetAt
   }
 ```
