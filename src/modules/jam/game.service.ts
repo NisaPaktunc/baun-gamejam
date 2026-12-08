@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
 import { assertTeamAccess } from "@/modules/team/team.service";
 import { jamDeadline } from "./jam.service";
+import { playUrl } from "@/modules/play/play";
 
 const id = z.string().cuid();
 const https = z.string().url().max(500).refine((u) => u.startsWith("https://"), "https bağlantısı girin");
@@ -134,5 +135,9 @@ export async function getGamePage(p: Principal | null, slug: string) {
     if (!member && !can(p, "event.manage", g.eventId) && !can(p, "jury.evaluate", g.eventId)) throw new AppError("NOT_FOUND", "Oyun bulunamadı.");
   }
   const names = await db.user.findMany({ where: { id: { in: g.credits.map((c) => c.userId) } }, select: { id: true, fullName: true } });
-  return { ...g, credits: g.credits.map((c) => ({ role: c.role, name: names.find((n) => n.id === c.userId)?.fullName ?? "" })) };
+  return {
+    ...g,
+    credits: g.credits.map((c) => ({ role: c.role, name: names.find((n) => n.id === c.userId)?.fullName ?? "" })),
+    playUrl: g.finalVersion?.isHtml5 && g.finalVersion.buildFileId ? playUrl(g.finalVersion.id) : null,
+  };
 }
