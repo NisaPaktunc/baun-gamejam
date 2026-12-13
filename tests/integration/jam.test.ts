@@ -60,6 +60,7 @@ describe("yaratıcı girdi ve takımlar", () => {
     await expect(creative.saveCreativeInputs(parts[0], { eventId, inputs: [{ kind: "concept", index: 5, value: "x" }] })).rejects.toMatchObject({ code: "VALIDATION" });
     await expect(creative.getCreativeInputs(parts[1], eventId, parts[0].id)).rejects.toMatchObject({ code: "FORBIDDEN" });
     const g = await team.previewTeams(org, eventId, "sabit-tohum");
+    expect((g.insights as { reasons: string[] }[])[0].reasons.length).toBeGreaterThan(0);
     await team.applyGeneration(org, g.id);
     const t0 = (await team.myTeam(parts[0], eventId))!;
     const mate = parts.find((x) => x.id !== parts[0].id && t0.members.some((m) => m.userId === x.id))!;

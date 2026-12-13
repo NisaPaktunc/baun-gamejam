@@ -94,6 +94,24 @@ describe("başvuru", () => {
   });
 });
 
+describe("takım uyumu alanları", () => {
+  it("karakterler yalnızca açık rızayla saklanır; aynı karakter iki kez seçilemez", async () => {
+    const eid = await newEvent();
+    const base = { eventId: eid, fullName: "Sentetik Ziyaretçi", phone: "05551234567", departmentId, grade: "2", gpa: "3.10", category: "PROGRAMMER", skillLevel: "ADVANCED" };
+    const pdf = () => ({ name: "t.pdf", data: PDF });
+    const sno = () => String(Math.floor(1e10 + Math.random() * 9e10));
+    const mail = () => `${uid()}@ogr.balikesir.edu.tr`;
+    await expect(appSvc.submitGuestApplication({ ...base, studentNo: sno(), email: mail(), primaryArchetype: "rune" }, pdf(), { ip: uid() })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(appSvc.submitGuestApplication({ ...base, studentNo: sno(), email: mail(), primaryArchetype: "rune", secondaryArchetype: "rune", teamFitConsent: true }, pdf(), { ip: uid() })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(appSvc.submitGuestApplication({ ...base, studentNo: sno(), email: mail(), primaryArchetype: "kotu" , teamFitConsent: true }, pdf(), { ip: uid() })).rejects.toBeTruthy();
+    const r = await appSvc.submitGuestApplication({ ...base, studentNo: sno(), email: mail(), primaryArchetype: "rune", secondaryArchetype: "techie", teamFitConsent: true, flexibleRole: true }, pdf(), { ip: uid() });
+    const a = await db.application.findUniqueOrThrow({ where: { id: r.id } });
+    users.push(a.userId);
+    expect(a).toMatchObject({ skillLevel: "ADVANCED", primaryArchetype: "rune", secondaryArchetype: "techie", flexibleRole: true });
+    expect(a.teamFitConsentAt).toBeInstanceOf(Date);
+  });
+});
+
 describe("girişsiz başvuru", () => {
   const guestInput = (eid: string, email: string, studentNo = String(Math.floor(1e10 + Math.random() * 9e10))) => ({
     eventId: eid, studentNo, fullName: "Sentetik Ziyaretçi", phone: "05551234567", departmentId,
