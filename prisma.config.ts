@@ -10,6 +10,7 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Migrasyonlar havuzsuz (doğrudan) bağlantıyla çalışır; Neon-Vercel entegrasyonu bunu DATABASE_URL_UNPOOLED olarak verir.
+    url: process.env["DATABASE_URL_UNPOOLED"] ?? process.env["DATABASE_URL"],
   },
 });
