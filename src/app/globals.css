@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
+/* Tasarım sistemi: "yaşayan oyun evreni" — gece moru zemin, elektrik mor vurgu, asit-lime detay. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #0a0714;
+  --bg-2: #120c24;
+  --panel: #17102e;
+  --panel-2: #1f1640;
+  --line: rgb(167 139 250 / 0.16);
+  --violet: #8b5cf6;
+  --lavender: #c4b5fd;
+  --lime: #c4f542;
+  --ink: #f4f1ff;
+  --muted: #a49cc6;
+  --danger: #fb7185;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-violet: var(--violet);
+  --color-lavender: var(--lavender);
+  --color-lime: var(--lime);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-pixel: var(--font-pixel);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html { color-scheme: dark; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgb(124 58 237 / 0.28), transparent 60%),
+    radial-gradient(40rem 30rem at -10% 110%, rgb(196 245 66 / 0.07), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
 }
+/* İnce film greni: derinlik hissi, okunabilirliği bozmaz. */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+::selection { background: var(--lime); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+
+/* Basamaklı piksel köşe: kartları birbirinin kopyası gibi değil, oyun arayüzü gibi gösterir. */
+@utility pixel-corners {
+  clip-path: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+}
+
+@layer components {
+  .eyebrow { font-family: var(--font-pixel); text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.72rem; color: var(--lime); }
+  .btn-primary {
+    @apply pixel-corners inline-flex items-center gap-2 bg-lime px-5 py-3 font-pixel text-sm uppercase tracking-wider text-bg transition;
+    box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.25);
+  }
+  .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(1px); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25); }
+  .btn-ghost { @apply pixel-corners inline-flex items-center gap-2 bg-panel-2 px-4 py-2.5 text-sm text-ink transition hover:bg-violet/30; }
+  .surface { @apply pixel-corners bg-panel; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); }
+  .xp-bar { @apply relative h-3 overflow-hidden bg-bg-2; background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgb(0 0 0 / 0.35) 10px 12px); }
+  .glow-lime { box-shadow: 0 0 24px rgb(196 245 66 / 0.35); }
+}
+
+@keyframes float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes blink { 0%, 92%, 100% { opacity: 1 } 95% { opacity: 0.2 } }
+.animate-float { animation: float 4s ease-in-out infinite; }
+.animate-blink { animation: blink 3s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) { .animate-float, .animate-blink { animation: none; } }

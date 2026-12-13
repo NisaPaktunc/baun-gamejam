@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 0.9.0 — Oyun evreni arayüzü
+- Piksel art avatar: 6 başlangıç karakteri; saç, yüz, kıyafet, alt, ayakkabı, aksesuar ve renkler ayrı ayrı. Parçalar DB'de ayrı saklanır, her ekranda aynı çizilir.
+- XP ve seviye gerçek etkinlikten türetilir (devam, takım, teslim, sertifika); ağırlık, eşik, unvan ve kozmetik kilitleri DB'de.
+- Karakter stüdyosu (/panel/karakter): önü/arkası, yakınlaştırma, rastgele, sıfırla; kilitli parçalar sunucuda da reddedilir.
+- Katılımcı paneli: karakterli hero, aktif görev, Jam geri sayımı, eğitim ilerlemesi, aşama hattı, takım, başarımlar, bildirimler.
+- Tasarım sistemi: gece moru / elektrik mor / asit-lime, piksel köşeler, oyun menüsü gezinmesi; giriş ve ana sayfa yeni temada.
+
 ## 0.8.0
 - Örnek veri: 3 etkinlik (başvuru açık / eğitim-Jam / arşiv), demo rol hesapları
 - Dokümanlar: README, mimari, API, tehdit analizi, kabul testleri, test raporu, yedekleme, sınırlılıklar
