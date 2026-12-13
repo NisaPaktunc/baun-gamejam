@@ -65,7 +65,8 @@ export function SiteHeader() {
       <Link href="/" className="font-pixel text-sm text-lime">BAÜN JAM</Link>
       <nav className="flex gap-2 text-sm">
         <Link href="/etkinlikler" className="btn-ghost">Etkinlikler</Link>
-        <Link href="/oyunlar" className="btn-ghost">Oyunlar</Link>
+        <Link href="/oyunlar" className="btn-ghost hidden sm:inline-flex">Oyunlar</Link>
+        <Link href="/basvuru" className="btn-ghost text-lime">Başvur</Link>
         <Link href="/panel" className="btn-primary py-2">Panel</Link>
       </nav>
     </header>

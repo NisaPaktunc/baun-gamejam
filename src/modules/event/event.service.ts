@@ -217,6 +217,19 @@ export async function listPublicEvents(filter: { year?: number; archived?: boole
   });
 }
 
+/** Başvurusu şu an açık, yayınlanmış etkinlikler (herkese açık; ana sayfa ve /basvuru için). */
+export async function listOpenApplicationEvents(now = new Date()) {
+  return db.event.findMany({
+    where: { status: "PUBLISHED", phases: { some: { type: "APPLICATION", startsAt: { lte: now }, endsAt: { gte: now } } } },
+    orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true, slug: true, name: true, year: true, location: true, description: true,
+      phases: { where: { type: "APPLICATION" }, select: { endsAt: true } },
+      themes: { where: { isActive: true }, select: { primaryColor: true } },
+    },
+  });
+}
+
 export function parseSettings(raw: unknown) {
   return eventSettingsSchema.parse(raw);
 }

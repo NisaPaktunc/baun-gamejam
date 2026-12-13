@@ -1,15 +1,41 @@
 "use server";
 import { redirect } from "next/navigation";
 import { runAction, type ActionState } from "@/lib/action";
-import { getPrincipal } from "@/lib/auth/current";
+import { getPrincipal, requestMeta } from "@/lib/auth/current";
 import { AppError } from "@/lib/errors";
 import { uploadFile } from "@/modules/files/files.service";
-import { submitApplication, updateMyApplication } from "@/modules/application/application.service";
+import { submitApplication, submitGuestApplication, updateMyApplication } from "@/modules/application/application.service";
+
+const strOf = (fd: FormData) => (k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string) : undefined);
+
+function formInput(fd: FormData) {
+  const str = strOf(fd);
+  const extra = Object.fromEntries([...fd.entries()].filter(([k, v]) => k.startsWith("extra.") && typeof v === "string").map(([k, v]) => [k.slice(6), v as string]));
+  return {
+    eventId: str("eventId"), studentNo: str("studentNo"), fullName: str("fullName"), phone: str("phone"), departmentId: str("departmentId"),
+    grade: str("grade"), gpa: str("gpa")?.replace(",", "."), category: str("category"),
+    githubUrl: str("githubUrl"), portfolioUrl: str("portfolioUrl"), experience: str("experience"), technologies: str("technologies"), motivation: str("motivation"), extra,
+  };
+}
+
+/** Girişsiz başvuru: hesap bilgileri formla birlikte gelir. */
+export async function guestApplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let slug = "";
+  const r = await runAction(async () => {
+    const file = fd.get("transcript");
+    const transcript = file instanceof File && file.size > 0 ? { name: file.name, data: Buffer.from(await file.arrayBuffer()) } : null;
+    const str = strOf(fd);
+    const res = await submitGuestApplication({ ...formInput(fd), email: str("email"), password: str("password") }, transcript, await requestMeta());
+    slug = res.eventSlug;
+  });
+  if (r?.error || !slug) return r;
+  redirect(`/etkinlik/${slug}/basvuru/alindi`);
+}
 
 export async function applyAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const r = await runAction(async () => {
     const p = await getPrincipal();
-    const str = (k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string) : undefined);
+    const str = strOf(fd);
     let transcriptFileId = str("existingTranscriptId");
     const file = fd.get("transcript");
     if (file instanceof File && file.size > 0) {
@@ -17,12 +43,7 @@ export async function applyAction(_: ActionState, fd: FormData): Promise<ActionS
       transcriptFileId = saved.id;
     }
     if (!transcriptFileId) throw new AppError("VALIDATION", "Transkript (PDF) yükleyin.");
-    const extra = Object.fromEntries([...fd.entries()].filter(([k, v]) => k.startsWith("extra.") && typeof v === "string").map(([k, v]) => [k.slice(6), v as string]));
-    const input = {
-      eventId: str("eventId"), studentNo: str("studentNo"), fullName: str("fullName"), phone: str("phone"), departmentId: str("departmentId"),
-      grade: str("grade"), gpa: str("gpa")?.replace(",", "."), category: str("category"), transcriptFileId,
-      githubUrl: str("githubUrl"), portfolioUrl: str("portfolioUrl"), experience: str("experience"), technologies: str("technologies"), motivation: str("motivation"), extra,
-    };
+    const input = { ...formInput(fd), transcriptFileId };
     const appId = str("applicationId");
     if (appId) await updateMyApplication(p, appId, input);
     else await submitApplication(p, input);

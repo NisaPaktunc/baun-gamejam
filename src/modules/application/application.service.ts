@@ -8,12 +8,16 @@ import { toCsv } from "@/lib/csv";
 import { authorize, requireAuth, type Principal } from "@/lib/authz";
 import { parseSettings } from "@/modules/event/event.service";
 import { enqueueEmail } from "@/modules/notify/outbox";
-import { applicationSchema, decisionSchema, listFilterSchema, scoreSchema } from "./application.schema";
+import { applicationSchema, decisionSchema, guestApplicationSchema, listFilterSchema, scoreSchema } from "./application.schema";
+import { hashPassword } from "@/lib/password";
+import { rateLimit } from "@/lib/rate-limit";
+import { storeValidatedFile } from "@/modules/files/files.service";
+import { issueToken } from "@/modules/auth/token.repo";
 
 type Tx = Prisma.TransactionClient;
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-async function openApplicationEvent(tx: Tx, eventId: string) {
+async function openApplicationEvent(tx: Pick<Tx, "event">, eventId: string) {
   const e = await tx.event.findUnique({ where: { id: eventId }, include: { phases: { where: { type: "APPLICATION" } }, formFields: true } });
   if (!e || e.status !== "PUBLISHED") throw new AppError("NOT_FOUND", "Etkinlik bulunamadı.");
   const ph = e.phases[0];
@@ -54,6 +58,49 @@ export async function submitApplication(p: Principal | null, input: unknown) {
   }
 }
 
+/**
+ * Girişsiz başvuru: hesap + transkript + başvuru tek transaction'da oluşturulur.
+ * Hesap doğrulanmamış başlar; doğrulama bağlantısı e-postayla gider. Doğrulanmamış hesapların
+ * başvuruları değerlendirme listesinde görünmez (yalnızca doğrulanmış üniversite e-postası kuralı korunur).
+ */
+export async function submitGuestApplication(input: unknown, transcript: { name: string; data: Buffer } | null, meta: { ip?: string | null }) {
+  await rateLimit(`guest-apply:${meta.ip ?? "?"}`, 10, 3600);
+  const { email, password, ...data } = guestApplicationSchema.parse(input);
+  if (!transcript || transcript.data.length === 0) throw new AppError("VALIDATION", "Transkript (PDF) yükleyin.");
+  const { settings } = await openApplicationEvent(db, data.eventId);
+  if (!settings.application.allowedEmailDomains.includes(email.split("@")[1]))
+    throw new AppError("VALIDATION", `Başvuru için üniversite e-postanı kullan (@${settings.application.allowedEmailDomains.join(", @")}).`);
+  if (transcript.data.length > settings.application.transcriptMaxMb * 1024 * 1024) throw new AppError("VALIDATION", "Transkript boyutu sınırı aşıyor.");
+  if (await db.user.findUnique({ where: { email }, select: { id: true } }))
+    throw new AppError("CONFLICT", "Bu e-posta ile bir hesap var. Giriş yapıp başvurunu oradan gönder.");
+  const passwordHash = await hashPassword(password);
+  const stored = await storeValidatedFile("transcript", transcript);
+  try {
+    return await db.$transaction(async (tx) => {
+      const { event } = await openApplicationEvent(tx, data.eventId);
+      for (const f of event.formFields)
+        if (f.required && !data.extra?.[f.key]?.trim()) throw new AppError("VALIDATION", `"${f.label}" alanı zorunlu.`);
+      const extra = Object.fromEntries(Object.entries(data.extra ?? {}).filter(([k]) => event.formFields.some((f) => f.key === k)));
+      const user = await tx.user.create({ data: { email, fullName: data.fullName, passwordHash, roles: { create: { role: "APPLICANT" } } }, select: { id: true } });
+      const file = await tx.fileObject.create({ data: stored.record(user.id), select: { id: true } });
+      const app = await tx.application.create({
+        data: { ...data, extra, email, userId: user.id, transcriptFileId: file.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
+        select: { id: true, status: true },
+      });
+      const token = await issueToken(user.id, "EMAIL_VERIFY", tx);
+      await enqueueEmail(email, "auth.verify_email", { name: data.fullName, url: `${env.APP_URL}/e-posta-dogrula?token=${encodeURIComponent(token)}` }, tx);
+      await enqueueEmail(email, "application.received", { name: data.fullName, event: event.name }, tx);
+      await audit({ actorId: user.id, action: "user.register", entity: "User", entityId: user.id, ip: meta.ip }, tx);
+      await audit({ actorId: user.id, eventId: event.id, action: "application.submit_guest", entity: "Application", entityId: app.id }, tx);
+      return { ...app, eventSlug: event.slug };
+    });
+  } catch (e) {
+    await stored.remove();
+    if (isUnique(e)) throw new AppError("CONFLICT", "Bu e-posta veya öğrenci numarasıyla bu etkinliğe zaten başvuru yapılmış.");
+    throw e;
+  }
+}
+
 /** Süre içinde güncelleme: yalnızca sahibi, yalnızca karar verilmemiş başvuru. */
 export async function updateMyApplication(p: Principal | null, applicationId: string, input: unknown) {
   requireAuth(p);
@@ -90,7 +137,7 @@ export async function listApplications(p: Principal | null, input: unknown) {
   const f = listFilterSchema.parse(input);
   authorize(p, "application.review", f.eventId);
   const where: Prisma.ApplicationWhereInput = {
-    eventId: f.eventId, status: f.status, category: f.category, grade: f.grade, departmentId: f.departmentId,
+    eventId: f.eventId, status: f.status, category: f.category, grade: f.grade, departmentId: f.departmentId, user: { emailVerifiedAt: { not: null } },
     ...(f.q && { OR: [{ fullName: { contains: f.q, mode: "insensitive" } }, { studentNo: { contains: f.q } }] }),
   };
   const [total, items] = await Promise.all([
@@ -173,7 +220,7 @@ export async function computeRanking(p: Principal | null, eventId: string) {
   const event = await db.event.findUniqueOrThrow({ where: { id: eventId }, include: { criteria: true } });
   const s = parseSettings(event.settings);
   const apps = await db.application.findMany({
-    where: { eventId, status: { in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] } },
+    where: { eventId, status: { in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] }, user: { emailVerifiedAt: { not: null } } },
     select: { id: true, studentNo: true, grade: true, gpa: true, category: true, submittedAt: true, scores: { select: { criterionId: true, score: true } } },
   });
   const prev = await previousRejections(eventId, apps.map((a) => a.studentNo));
@@ -327,11 +374,11 @@ export async function refreshGithub(p: Principal | null, applicationId: string, 
 }
 
 /** Başvuru formu bağlamı: açık mı, bölümler, dinamik alanlar ve kullanıcının mevcut başvurusu (yalnızca kendisi). */
+/** Başvuru sayfası bağlamı. Herkese açıktır: ziyaretçi formu görür; giriş yapmışsa kendi başvurusu da gelir. */
 export async function applicationFormContext(p: Principal | null, slug: string) {
-  requireAuth(p);
   const e = await db.event.findUnique({
     where: { slug },
-    select: { id: true, name: true, status: true, settings: true, phases: { where: { type: "APPLICATION" }, select: { startsAt: true, endsAt: true } }, formFields: { orderBy: { order: "asc" }, select: { key: true, label: true, type: true, required: true, options: true } } },
+    select: { id: true, slug: true, name: true, status: true, settings: true, phases: { where: { type: "APPLICATION" }, select: { startsAt: true, endsAt: true } }, formFields: { orderBy: { order: "asc" }, select: { key: true, label: true, type: true, required: true, options: true } } },
   });
   if (!e || e.status !== "PUBLISHED") throw new AppError("NOT_FOUND", "Etkinlik bulunamadı.");
   const now = new Date();
@@ -339,15 +386,17 @@ export async function applicationFormContext(p: Principal | null, slug: string) 
   const settings = parseSettings(e.settings);
   const [faculties, mine] = await Promise.all([
     db.faculty.findMany({ orderBy: { name: "asc" }, select: { name: true, departments: { orderBy: { name: "asc" }, select: { id: true, name: true } } } }),
-    db.application.findFirst({
+    !p ? null : db.application.findFirst({
       where: { eventId: e.id, userId: p.id },
       select: { id: true, status: true, studentNo: true, fullName: true, phone: true, departmentId: true, grade: true, gpa: true, category: true, transcriptFileId: true, githubUrl: true, portfolioUrl: true, experience: true, technologies: true, motivation: true, extra: true },
     }),
   ]);
   const open = !!ph && now >= ph.startsAt && now <= ph.endsAt;
   return {
-    event: { id: e.id, name: e.name, deadline: ph?.endsAt ?? null },
-    open,
+    event: { id: e.id, slug: e.slug, name: e.name, deadline: ph?.endsAt ?? null },
+    open, guest: !p,
+    allowedEmailDomains: settings.application.allowedEmailDomains,
+    quotas: settings.quotas,
     canEdit: open && (!mine || (mine.status === "SUBMITTED" && settings.application.allowUpdateUntilDeadline)),
     transcriptMaxMb: settings.application.transcriptMaxMb,
     faculties, formFields: e.formFields,

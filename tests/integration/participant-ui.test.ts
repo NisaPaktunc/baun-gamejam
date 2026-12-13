@@ -18,10 +18,11 @@ beforeAll(async () => {
 afterAll(async () => { await db.event.deleteMany({ where: { id: ev } }); await cleanupUsers([u]); });
 
 describe("katılımcı ekran servisleri", () => {
-  it("başvuru formu bağlamı açık dönemi ve boş başvuruyu döner; giriş şart", async () => {
-    await expect(applicationFormContext(null, slug)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  it("başvuru formu bağlamı açık dönemi ve boş başvuruyu döner; ziyaretçi de görür", async () => {
+    const g = await applicationFormContext(null, slug);
+    expect(g).toMatchObject({ open: true, canEdit: true, mine: null, guest: true, allowedEmailDomains: defaultEventSettings.application.allowedEmailDomains });
     const c = await applicationFormContext(await loadPrincipal(u), slug);
-    expect(c).toMatchObject({ open: true, canEdit: true, mine: null });
+    expect(c).toMatchObject({ open: true, canEdit: true, mine: null, guest: false });
   });
 
   it("taslak etkinlik formu bulunamaz", async () => {
