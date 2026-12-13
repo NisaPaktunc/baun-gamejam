@@ -6,6 +6,9 @@ import { AppError } from "@/lib/errors";
 import { uploadFile } from "@/modules/files/files.service";
 import { submitApplication, submitGuestApplication, updateMyApplication } from "@/modules/application/application.service";
 
+/** Form "role" alanı servis tarafında category olarak doğrulanır; hatayı doğru alana taşı. */
+const mapRoleError = (r: ActionState) => { if (r?.fieldErrors?.category) r.fieldErrors.role = r.fieldErrors.category; return r; };
+
 const strOf = (fd: FormData) => (k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string) : undefined);
 
 function formInput(fd: FormData) {
@@ -13,7 +16,9 @@ function formInput(fd: FormData) {
   const extra = Object.fromEntries([...fd.entries()].filter(([k, v]) => k.startsWith("extra.") && typeof v === "string").map(([k, v]) => [k.slice(6), v as string]));
   return {
     eventId: str("eventId"), studentNo: str("studentNo"), fullName: str("fullName"), phone: str("phone"), departmentId: str("departmentId"),
-    grade: str("grade"), gpa: str("gpa")?.replace(",", "."), category: str("category"),
+    grade: str("grade"), gpa: str("gpa")?.replace(",", "."), category: str("role")?.replace("_FLEX", ""), flexibleRole: !!str("role")?.endsWith("_FLEX"),
+    skillLevel: str("skillLevel") || undefined, primaryArchetype: str("primaryArchetype") || undefined, secondaryArchetype: str("secondaryArchetype") || undefined,
+    teamFitConsent: fd.get("teamFitConsent") === "on",
     githubUrl: str("githubUrl"), portfolioUrl: str("portfolioUrl"), experience: str("experience"), technologies: str("technologies"), motivation: str("motivation"), extra,
   };
 }
@@ -28,7 +33,7 @@ export async function guestApplyAction(_: ActionState, fd: FormData): Promise<Ac
     const res = await submitGuestApplication({ ...formInput(fd), email: str("email") }, transcript, await requestMeta());
     slug = res.eventSlug;
   });
-  if (r?.error || !slug) return r;
+  if (r?.error || !slug) return mapRoleError(r);
   redirect(`/etkinlik/${slug}/basvuru/alindi`);
 }
 
@@ -49,5 +54,5 @@ export async function applyAction(_: ActionState, fd: FormData): Promise<ActionS
     else await submitApplication(p, input);
   });
   if (r?.ok) redirect("/panel/basvurularim?kaydedildi=1");
-  return r;
+  return mapRoleError(r);
 }

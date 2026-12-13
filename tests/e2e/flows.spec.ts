@@ -37,7 +37,12 @@ test("ziyaretçi: girişsiz başvuru ana sayfadan tamamlanır", async ({ page })
   await page.selectOption("select[name=departmentId]", { index: 1 });
   await page.selectOption("select[name=grade]", "2");
   await page.fill("input[name=gpa]", "3.10");
-  await page.selectOption("select[name=category]", "DESIGNER");
+  await page.selectOption("select[name=role]", "DESIGNER_FLEX");
+  await page.selectOption("select[name=skillLevel]", "INTERMEDIATE");
+  await page.getByRole("button", { name: /Uzlaştırıcı/ }).click();
+  await page.getByRole("button", { name: /Hayalperest/ }).click();
+  await expect(page.getByText("İkinci yönüm")).toBeVisible();
+  await page.check("input[name=teamFitConsent]");
   await page.setInputFiles("input[name=transcript]", { name: "transkript.pdf", mimeType: "application/pdf", buffer: PDF });
   await Promise.all([page.waitForURL(/basvuru\/alindi/), page.getByRole("button", { name: /Başvuruyu gönder/ }).click()]);
   await expect(page.getByRole("heading", { name: "Başvurun alındı!" })).toBeVisible();
@@ -53,7 +58,8 @@ test("başvuru → organizatör kabulü → katılım onayı", async ({ browser 
   await applicant.selectOption("[name=departmentId]", { index: 1 });
   await applicant.selectOption("[name=grade]", "2");
   await applicant.fill("[name=gpa]", "3.10");
-  await applicant.selectOption("[name=category]", "PROGRAMMER");
+  await applicant.selectOption("[name=role]", "PROGRAMMER");
+  await applicant.selectOption("[name=skillLevel]", "ADVANCED");
   await applicant.setInputFiles("[name=transcript]", { name: "transkript.pdf", mimeType: "application/pdf", buffer: PDF });
   await applicant.getByRole("button", { name: /Başvuruyu gönder/ }).click();
   await applicant.waitForURL(/basvurularim/);

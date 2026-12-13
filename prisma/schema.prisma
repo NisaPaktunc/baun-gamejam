@@ -292,6 +292,12 @@ enum Category {
   DESIGNER
 }
 
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
 enum FieldType {
   TEXT
   TEXTAREA
@@ -338,6 +344,13 @@ model Application {
   grade            Int
   gpa              Decimal           @db.Decimal(3, 2)
   category         Category
+  /// "İkisi de olur": takım kurulurken eksik role kaydırılabilir.
+  flexibleRole     Boolean           @default(false)
+  skillLevel       SkillLevel?
+  /// Takım uyumu için seçilen çalışma tarzı karakterleri (yalnızca açık rıza ile).
+  primaryArchetype   String?
+  secondaryArchetype String?
+  teamFitConsentAt   DateTime?
   transcriptFileId String
   githubUrl        String?
   portfolioUrl     String?
@@ -737,6 +750,8 @@ model TeamGeneration {
   eventId     String
   seed        String
   snapshot    Json
+  /// Takım başına uyum puanı ve "neden uyumlu" açıklaması (snapshot ile aynı sırada).
+  insights    Json?
   applied     Boolean  @default(false)
   reason      String?
   createdById String

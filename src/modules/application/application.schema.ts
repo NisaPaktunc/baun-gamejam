@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ARCHETYPE_KEYS } from "@/modules/team/archetypes";
 
 const optionalUrl = z.string().trim().url().max(300).refine((u) => /^https?:\/\//.test(u), "http(s) bağlantısı girin").optional().or(z.literal("").transform(() => undefined));
 
@@ -11,6 +12,11 @@ export const applicationSchema = z.object({
   grade: z.coerce.number().int().min(1).max(6),
   gpa: z.coerce.number().min(0).max(4),
   category: z.enum(["PROGRAMMER", "DESIGNER"]),
+  flexibleRole: z.boolean().default(false),
+  skillLevel: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).optional(),
+  primaryArchetype: z.enum(ARCHETYPE_KEYS).optional(),
+  secondaryArchetype: z.enum(ARCHETYPE_KEYS).optional(),
+  teamFitConsent: z.boolean().default(false),
   transcriptFileId: z.string().cuid(),
   githubUrl: optionalUrl.refine((u) => !u || /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/?$/.test(u), "GitHub profil bağlantısı girin"),
   portfolioUrl: optionalUrl,

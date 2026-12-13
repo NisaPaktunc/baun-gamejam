@@ -22,6 +22,7 @@ const SLUGS = ["game-jam-2027", "game-jam-2026", "game-jam-2025"];
 
 const FIRST = ["Ada", "Deniz", "Ege", "Defne", "Kerem", "Zeynep", "Mert", "Elif", "Can", "Ece", "Arda", "Ela", "Emir", "İpek", "Yiğit", "Nehir", "Berk", "Su", "Alp", "Duru", "Kaan", "Lara", "Onur", "Mira"];
 const LAST = ["Yılmaz", "Kaya", "Demir", "Şahin", "Çelik", "Yıldız", "Aydın", "Öztürk", "Arslan", "Doğan", "Kılıç", "Aslan"];
+const ARCH = ["adventurer", "techie", "creator", "rune", "nova", "explorer"];
 const name = (i: number) => `${FIRST[i % FIRST.length]} ${LAST[(i * 7) % LAST.length]}`;
 
 async function main() {
@@ -83,7 +84,8 @@ async function main() {
       data: {
         eventId, userId: students[i].id, studentNo: `20${20 + (i % 5)}${String(100000 + i).slice(1)}`, fullName: students[i].fullName, phone: `0555000${String(1000 + i).slice(1)}`,
         email: students[i].email, departmentId: depts[cat(i) === "DESIGNER" ? 3 : i % 3], grade: (i % 4) + 1, gpa: (2.2 + (i % 18) / 10).toFixed(2), category: cat(i),
-        transcriptFileId: transcript.id, githubUrl: cat(i) === "PROGRAMMER" ? `https://github.com/ornek-ogr-${i}` : undefined, motivation: "Oyun geliştirmeyi ekip içinde öğrenmek istiyorum.",
+        transcriptFileId: transcript.id, flexibleRole: i % 5 === 0, skillLevel: (["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const)[i % 3],
+        primaryArchetype: ARCH[i % ARCH.length], secondaryArchetype: ARCH[(i + 2) % ARCH.length], teamFitConsentAt: new Date(), githubUrl: cat(i) === "PROGRAMMER" ? `https://github.com/ornek-ogr-${i}` : undefined, motivation: "Oyun geliştirmeyi ekip içinde öğrenmek istiyorum.",
         status, finalScore: status === "SUBMITTED" ? null : 60 + (i % 30), isReserve: status === "WAITLISTED",
         ...(status === "ACCEPTED" && { invitation: { create: { deadline: at(3), status: confirmed ? "CONFIRMED" : "PENDING", respondedAt: confirmed ? new Date() : null } } }),
       },
@@ -97,6 +99,7 @@ async function main() {
 
   // ── 2) Eğitim ve yarışma aşamasındaki etkinlik
   const e2 = await db.event.create({ data: { ...base(SLUGS[1], "BAÜN Game Jam 2026", 2026, "#0ea5e9"), status: "PUBLISHED",
+    settings: { ...defaultEventSettings, teams: { count: 4, programmersPerTeam: 2, designersPerTeam: 1 } },
     phases: { create: [{ type: "APPLICATION", startsAt: at(-40), endsAt: at(-25) }, { type: "TRAINING", startsAt: at(-10), endsAt: at(-2) }, { type: "JAM", startsAt: at(-1, 9), endsAt: at(1, 18) }, { type: "RESULTS", startsAt: at(3), endsAt: at(30) }] },
     jamTheme: { create: { theme: "Yankı", revealAt: at(-1, 9), submissionEnd: at(1, 18) } } } });
   await roles(e2.id, [[org.id, "ORGANIZER"], [inst.id, "INSTRUCTOR"], [asst.id, "ASSISTANT_INSTRUCTOR"], [jury.id, "JURY"]]);

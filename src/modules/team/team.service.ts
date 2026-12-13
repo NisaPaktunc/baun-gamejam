@@ -8,6 +8,9 @@ import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
 import { parseSettings } from "@/modules/event/event.service";
 import { notifyUsers } from "@/modules/notify/notifications";
 import { buildTeams, type Person } from "./team-builder";
+import { ARCHETYPES, type ArchetypeKey } from "./archetypes";
+
+const archetypeOrNull = (k: string | null) => (k && k in ARCHETYPES ? (k as ArchetypeKey) : null);
 
 const id = z.string().cuid();
 
@@ -15,9 +18,14 @@ const id = z.string().cuid();
 async function eligible(eventId: string): Promise<Person[]> {
   const rows = await db.application.findMany({
     where: { eventId, status: "ACCEPTED", invitation: { status: "CONFIRMED" }, user: { roles: { some: { eventId, role: "PARTICIPANT" } } } },
-    select: { userId: true, category: true },
+    select: { userId: true, category: true, fullName: true, flexibleRole: true, skillLevel: true, primaryArchetype: true, secondaryArchetype: true, teamFitConsentAt: true },
   });
-  return rows;
+  // Karakterler yalnızca açık rıza verildiyse kullanılır.
+  return rows.map((a) => ({
+    userId: a.userId, category: a.category, name: a.fullName, flexible: a.flexibleRole, level: a.skillLevel,
+    primary: a.teamFitConsentAt ? archetypeOrNull(a.primaryArchetype) : null,
+    secondary: a.teamFitConsentAt ? archetypeOrNull(a.secondaryArchetype) : null,
+  }));
 }
 
 async function assertBeforeJam(eventId: string) {
@@ -32,7 +40,7 @@ export async function previewTeams(p: Principal | null, eventId: string, seed: s
   const r = buildTeams(await eligible(eventId), settings.teams, seed);
   if (!r.ok) throw new AppError("CONFLICT", r.error);
   const snapshot = r.teams.map((t) => t.map((m) => ({ userId: m.userId, category: m.category })));
-  return db.teamGeneration.create({ data: { eventId, seed, snapshot, createdById: p.id } });
+  return db.teamGeneration.create({ data: { eventId, seed, snapshot, insights: r.insights as unknown as Prisma.InputJsonValue, createdById: p.id } });
 }
 
 /** Ön izlemeyi uygular: mevcut takımlar silinip yeniden kurulur (yalnızca Jam öncesi). */
@@ -145,13 +153,22 @@ export async function teamBoard(p: Principal | null, eventId: string) {
   authorize(p, "team.manage", eventId);
   const [teams, preview] = await Promise.all([
     db.team.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, members: { select: { userId: true, category: true, user: { select: { fullName: true } } } } } }),
-    db.teamGeneration.findFirst({ where: { eventId, applied: false }, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, snapshot: true } }),
+    db.teamGeneration.findFirst({ where: { eventId, applied: false }, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, snapshot: true, insights: true } }),
   ]);
-  let previewTeamsNamed: { userId: string; category: string; name: string }[][] = [];
+  type Row = { userId: string; category: string; name: string; level: string | null; primary: string | null; secondary: string | null; flexible: boolean };
+  let previewTeamsNamed: Row[][] = [];
   if (preview) {
     const snap = preview.snapshot as unknown as { userId: string; category: string }[][];
-    const users = await db.user.findMany({ where: { id: { in: snap.flat().map((m) => m.userId) } }, select: { id: true, fullName: true } });
-    previewTeamsNamed = snap.map((t) => t.map((m) => ({ ...m, name: users.find((u) => u.id === m.userId)?.fullName ?? "-" })));
+    const apps = await db.application.findMany({
+      where: { eventId, userId: { in: snap.flat().map((m) => m.userId) } },
+      select: { userId: true, fullName: true, skillLevel: true, primaryArchetype: true, secondaryArchetype: true, teamFitConsentAt: true, flexibleRole: true },
+    });
+    previewTeamsNamed = snap.map((t) => t.map((m) => {
+      const a = apps.find((x) => x.userId === m.userId);
+      return { ...m, name: a?.fullName ?? "-", level: a?.skillLevel ?? null, flexible: !!a?.flexibleRole,
+        primary: a?.teamFitConsentAt ? archetypeOrNull(a.primaryArchetype) : null, secondary: a?.teamFitConsentAt ? archetypeOrNull(a.secondaryArchetype) : null };
+    }));
   }
-  return { teams, preview: preview && { id: preview.id, createdAt: preview.createdAt, teams: previewTeamsNamed } };
+  const insights = (preview?.insights ?? []) as unknown as { score: number; reasons: string[] }[];
+  return { teams, preview: preview && { id: preview.id, createdAt: preview.createdAt, teams: previewTeamsNamed, insights } };
 }

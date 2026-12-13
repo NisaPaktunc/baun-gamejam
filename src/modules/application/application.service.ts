@@ -14,6 +14,19 @@ import { storeValidatedFile } from "@/modules/files/files.service";
 import { issueToken } from "@/modules/auth/token.repo";
 
 type Tx = Prisma.TransactionClient;
+
+/**
+ * Takım uyumu alanları: karakterler yalnızca açık rıza ile saklanır; iki karakter farklı olmalı.
+ * Rıza yoksa karakter verisi hiç yazılmaz (KVKK: amaçla sınırlı, açık rızaya dayalı).
+ */
+function teamFitFields<T extends { primaryArchetype?: string; secondaryArchetype?: string; teamFitConsent: boolean }>(d: T) {
+  const { teamFitConsent, primaryArchetype, secondaryArchetype, ...rest } = d;
+  if ((primaryArchetype || secondaryArchetype) && !teamFitConsent) throw new AppError("VALIDATION", "Karakter seçimini kullanabilmemiz için açık rıza kutusunu işaretle ya da seçimi boş bırak.");
+  if (primaryArchetype && primaryArchetype === secondaryArchetype) throw new AppError("VALIDATION", "İki farklı karakter seç.");
+  if (!primaryArchetype && secondaryArchetype) throw new AppError("VALIDATION", "Önce \"asıl ben\" karakterini seç.");
+  const keep = teamFitConsent && !!primaryArchetype;
+  return { ...rest, primaryArchetype: keep ? primaryArchetype : null, secondaryArchetype: keep ? secondaryArchetype ?? null : null, teamFitConsentAt: keep ? new Date() : null };
+}
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 async function openApplicationEvent(tx: Pick<Tx, "event">, eventId: string) {
@@ -28,7 +41,7 @@ async function openApplicationEvent(tx: Pick<Tx, "event">, eventId: string) {
 /** Başvuru: yalnızca doğrulanmış üniversite e-postası; dosya sahipliği ve boyutu; dinamik zorunlu alanlar. */
 export async function submitApplication(p: Principal | null, input: unknown) {
   requireAuth(p);
-  const data = applicationSchema.parse(input);
+  const data = teamFitFields(applicationSchema.parse(input));
   const user = await db.user.findUniqueOrThrow({ where: { id: p.id }, select: { email: true, emailVerifiedAt: true } });
   try {
     return await db.$transaction(async (tx) => {
@@ -64,7 +77,7 @@ export async function submitApplication(p: Principal | null, input: unknown) {
  */
 export async function submitGuestApplication(input: unknown, transcript: { name: string; data: Buffer } | null, meta: { ip?: string | null }) {
   await rateLimit(`guest-apply:${meta.ip ?? "?"}`, 10, 3600);
-  const { email, ...data } = guestApplicationSchema.parse(input);
+  const { email, ...data } = teamFitFields(guestApplicationSchema.parse(input));
   if (!transcript || transcript.data.length === 0) throw new AppError("VALIDATION", "Transkript (PDF) yükleyin.");
   const { settings } = await openApplicationEvent(db, data.eventId);
   if (!settings.application.allowedEmailDomains.includes(email.split("@")[1]))
@@ -101,7 +114,7 @@ export async function submitGuestApplication(input: unknown, transcript: { name:
 /** Süre içinde güncelleme: yalnızca sahibi, yalnızca karar verilmemiş başvuru. */
 export async function updateMyApplication(p: Principal | null, applicationId: string, input: unknown) {
   requireAuth(p);
-  const data = applicationSchema.parse(input);
+  const data = teamFitFields(applicationSchema.parse(input));
   return db.$transaction(async (tx) => {
     const app = await tx.application.findFirst({ where: { id: applicationId, userId: p.id } });
     if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
@@ -390,7 +403,7 @@ export async function applicationFormContext(p: Principal | null, slug: string) 
     db.faculty.findMany({ orderBy: { name: "asc" }, select: { name: true, departments: { orderBy: { name: "asc" }, select: { id: true, name: true } } } }),
     !p ? null : db.application.findFirst({
       where: { eventId: e.id, userId: p.id },
-      select: { id: true, status: true, studentNo: true, fullName: true, phone: true, departmentId: true, grade: true, gpa: true, category: true, transcriptFileId: true, githubUrl: true, portfolioUrl: true, experience: true, technologies: true, motivation: true, extra: true },
+      select: { id: true, status: true, studentNo: true, fullName: true, phone: true, departmentId: true, grade: true, gpa: true, category: true, flexibleRole: true, skillLevel: true, primaryArchetype: true, secondaryArchetype: true, teamFitConsentAt: true, transcriptFileId: true, githubUrl: true, portfolioUrl: true, experience: true, technologies: true, motivation: true, extra: true },
     }),
   ]);
   const open = !!ph && now >= ph.startsAt && now <= ph.endsAt;
