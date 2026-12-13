@@ -20,6 +20,11 @@ export const applicationSchema = z.object({
   extra: z.record(z.string(), z.string().max(2000)).optional(),
 });
 
+/** Girişsiz başvuru: başvuru alanlarına ek olarak e-posta (şifre yok; transkript dosyası ayrıca gelir). */
+export const guestApplicationSchema = applicationSchema.omit({ transcriptFileId: true }).extend({
+  email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin").max(254),
+});
+
 export const listFilterSchema = z.object({
   eventId: z.string().cuid(),
   status: z.enum(["SUBMITTED", "UNDER_REVIEW", "ACCEPTED", "WAITLISTED", "REJECTED", "WITHDRAWN"]).optional(),

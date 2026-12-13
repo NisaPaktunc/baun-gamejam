@@ -24,6 +24,25 @@ test("ziyaretçi: etkinlik, galeri ve belge doğrulama", async ({ page }) => {
   await expect(page.getByText("Belge bulunamadı.")).toBeVisible();
 });
 
+test("ziyaretçi: girişsiz başvuru ana sayfadan tamamlanır", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("BAŞVURULAR AÇIK")).toBeVisible();
+  await page.getByRole("link", { name: /Hemen başvur/ }).click();
+  await page.waitForURL(/\/etkinlik\/game-jam-2027\/basvuru$/);
+  const tag = Date.now();
+  await page.fill("input[name=email]", `e2e-misafir-${tag}@ogr.balikesir.edu.tr`);
+  await page.fill("input[name=fullName]", "E2E Misafir");
+  await page.fill("input[name=studentNo]", String(tag).slice(-10));
+  await page.fill("input[name=phone]", "05551112233");
+  await page.selectOption("select[name=departmentId]", { index: 1 });
+  await page.selectOption("select[name=grade]", "2");
+  await page.fill("input[name=gpa]", "3.10");
+  await page.selectOption("select[name=category]", "DESIGNER");
+  await page.setInputFiles("input[name=transcript]", { name: "transkript.pdf", mimeType: "application/pdf", buffer: PDF });
+  await Promise.all([page.waitForURL(/basvuru\/alindi/), page.getByRole("button", { name: /Başvuruyu gönder/ }).click()]);
+  await expect(page.getByRole("heading", { name: "Başvurun alındı!" })).toBeVisible();
+});
+
 test("başvuru → organizatör kabulü → katılım onayı", async ({ browser }) => {
   const applicant = await (await browser.newContext()).newPage();
   await login(applicant, "demo-basvuru@ogr.balikesir.edu.tr");

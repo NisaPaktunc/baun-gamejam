@@ -1,18 +1,18 @@
 "use client";
 import { ActionForm, Field, Submit } from "@/components/form";
-import { applyAction } from "./actions";
+import { applyAction, guestApplyAction } from "./actions";
 
 type Ctx = {
-  eventId: string; maxMb: number;
+  eventId: string; maxMb: number; guest?: boolean; emailDomains?: string[];
   faculties: { name: string; departments: { id: string; name: string }[] }[];
   formFields: { key: string; label: string; type: string; required: boolean; options: unknown }[];
   mine: null | { id: string; studentNo: string; fullName: string; phone: string; departmentId: string; grade: number; gpa: number; category: string; transcriptFileId: string; githubUrl: string | null; portfolioUrl: string | null; experience: string | null; technologies: string | null; motivation: string | null; extra: Record<string, string> };
 };
 
-export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine }: Ctx) {
+export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, guest = false, emailDomains = [] }: Ctx) {
   const deps = faculties.flatMap((f) => f.departments.map((d) => ({ value: d.id, label: `${f.name} · ${d.name}` })));
   return (
-    <ActionForm action={applyAction}>
+    <ActionForm action={guest ? guestApplyAction : applyAction}>
       {(s) => (
         <div className="space-y-8">
           <input type="hidden" name="eventId" value={eventId} />
@@ -21,6 +21,11 @@ export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine }:
             <legend className="mb-3 font-display text-xl font-bold">1 · Kimlik ve iletişim</legend>
             <Field name="fullName" label="Ad soyad" state={s} autoComplete="name" defaultValue={mine?.fullName} />
             <Field name="studentNo" label="Öğrenci numarası" state={s} defaultValue={mine?.studentNo} />
+            {guest && (
+              <Field name="email" label="Üniversite e-postan" type="email" autoComplete="email" state={s}
+                placeholder={emailDomains[0] ? `ad.soyad@${emailDomains[0]}` : undefined}
+                hint={`${emailDomains.length ? `Yalnızca @${emailDomains.join(", @")} adresleri. ` : ""}Sonuç ve seçilirsen giriş bağlantın buraya gelir.`} />
+            )}
             <Field name="phone" label="Telefon" type="tel" state={s} autoComplete="tel" defaultValue={mine?.phone} placeholder="05xx xxx xx xx" />
             <Field name="departmentId" label="Fakülte / bölüm" as="select" options={deps} state={s} defaultValue={mine?.departmentId} />
           </fieldset>
