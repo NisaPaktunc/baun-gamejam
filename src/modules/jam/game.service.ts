@@ -141,3 +141,18 @@ export async function getGamePage(p: Principal | null, slug: string) {
     playUrl: g.finalVersion?.isHtml5 && g.finalVersion.buildFileId ? playUrl(g.finalVersion.id) : null,
   };
 }
+
+/** Herkese açık galeri: yalnızca yayınlanmış oyunlar, isteğe bağlı etkinlik/arama filtresi. */
+export async function listPublishedGames(input: unknown) {
+  const f = z.object({ event: z.string().trim().max(80).optional(), q: z.string().trim().max(80).optional() }).parse(input ?? {});
+  return db.game.findMany({
+    where: {
+      isPublished: true,
+      ...(f.event && { event: { slug: f.event } }),
+      ...(f.q && { OR: [{ title: { contains: f.q, mode: "insensitive" } }, { genre: { contains: f.q, mode: "insensitive" } }] }),
+    },
+    orderBy: { publishedAt: "desc" },
+    take: 60,
+    select: { slug: true, title: true, genre: true, engine: true, coverFileId: true, event: { select: { name: true, year: true, slug: true } }, team: { select: { name: true } }, finalVersion: { select: { isHtml5: true } }, awards: { select: { rank: true, category: { select: { name: true } } } } },
+  });
+}

@@ -1,0 +1,24 @@
+name: Demo verisi yükle (elle)
+# Canlı veritabanına sentetik demo verisini bir kez yükler. Repo secret'ları: PROD_DATABASE_URL, SEED_DEMO_PASSWORD.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Onay için "evet" yazın (demo verisi slug/e-posta ile sıfırlanıp yeniden yüklenir)'
+        required: true
+jobs:
+  seed:
+    if: inputs.confirm == 'evet'
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+      SEED_DEMO_PASSWORD: ${{ secrets.SEED_DEMO_PASSWORD }}
+      APP_URL: https://example.invalid
+      SESSION_SECRET: seed-only-not-used-at-runtime-000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed

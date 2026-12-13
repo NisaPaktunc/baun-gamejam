@@ -13,7 +13,7 @@ export function Countdown({ to, label }: { to: string; label: string }) {
   const ms = Math.max(0, new Date(to).getTime() - now);
   const d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000) % 24, m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
   return (
-    <p aria-live="off" className="font-mono text-lg">
+    <p aria-live="off">
       {label}: {d}g {h}s {m}d {s}sn
     </p>
   );

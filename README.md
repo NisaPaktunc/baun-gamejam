@@ -12,6 +12,16 @@ Balıkesir Üniversitesi kamp ve Game Jam etkinliklerinin **başvurudan arşive*
 
 Kullanıcı/rol/etkinlik yetkisi · sürümlü etkinlik teması · BAÜN e-postasıyla başvuru ve transkript · ağırlıklı puanlama, öncelikler, asil/yedek · kontenjan kilitli kabul, süreli davet, yedekten otomatik çağrı · eğitim planlama, materyal, soru-cevap · tarife bazlı hakediş, onay, düzeltme kaydı · manuel ve süreli QR yoklama · yaratıcı girdiler · dengeli takım oluşturma · zamanlı tema açıklama, görev, devlog, destek · sürümlü oyun teslimi, HTML5 izole oynatma · jüri, ödül, halkın favorisi · duyuru ve hatırlatmalar · medya ve moderasyon · QR doğrulamalı PDF sertifika · bütçe ve lojistik · arşiv · raporlar (CSV). Tüm kurallar `Event.settings` ve ilgili tablolardan yönetilir; kodda sabit değildir.
 
+## Ekranlar
+| Rol | Adres | İçerik |
+|---|---|---|
+| Ziyaretçi | `/`, `/etkinlikler`, `/etkinlik/[slug]`, `/oyunlar`, `/oyun/[slug]`, `/belge-dogrula/[seri]` | Tanıtım, takvim, galeri, HTML5 oynatma, belge doğrulama |
+| Katılımcı | `/panel`, `/panel/karakter`, `/panel/takim`, `/panel/basvurularim`, `/panel/sertifikalar`, `/yoklama` | Oyun evreni paneli, piksel avatar, takım alanı ve teslim, başvuru/davet, belgeler, QR yoklama |
+| Organizatör | `/panel/yonetim/[slug]/…` | Genel bakış ve CSV, aşamalar, başvuru puanlama/seçim, takım oluşturma, eğitim ve jüri kriterleri, Jam izleme, duyurular, belgeler |
+| Eğitmen | `/panel/egitim`, `/panel/egitim/[id]` | Oturumlar, süreli QR ve manuel yoklama, hakediş |
+| Jüri | `/panel/juri` | Kriterli değerlendirme, taslak ve kilitli gönderim |
+| Yönetici | `/panel/kullanicilar`, `/panel/yonetim` | Kullanıcı/rol yönetimi, yeni etkinlik |
+
 ## Kurulum (geliştirme)
 
 Gereksinimler: Node.js 22+, PostgreSQL 16.
@@ -47,6 +57,7 @@ Tüm demo hesapların şifresi seed sırasında verilen `SEED_DEMO_PASSWORD` de�
 | `npm run dev` / `build` / `start` | Geliştirme / üretim derlemesi / üretim sunucusu |
 | `npm run typecheck` · `lint` | Tip ve kod kalitesi kontrolü |
 | `npm test` | Birim + entegrasyon testleri (PostgreSQL gerekir) |
+| `npm run test:e2e` | Uçtan uca testler (Playwright; seed verisini sıfırlar, dev sunucusunu kendisi açar) |
 | `npm run db:migrate` · `db:seed` | Migrasyon oluşturma · örnek veri |
 | `node scripts/erd.mjs > docs/er-diagram.md` | ER diyagramını yeniden üret |
 | `node scripts/api-doc.mjs > docs/api.md` | API dokümanını yeniden üret |
@@ -61,6 +72,7 @@ Tüm demo hesapların şifresi seed sırasında verilen `SEED_DEMO_PASSWORD` de�
 | `CRON_SECRET` | üretim | `/api/cron` için Bearer anahtarı |
 | `SMTP_URL`, `MAIL_FROM` | üretim | E-posta gönderimi (boşsa e-postalar yalnızca kuyrukta kalır) |
 | `STORAGE_DIR` | | Dosya depolama dizini (varsayılan `.storage`) |
+| `STORAGE_DRIVER` | Vercel | `db` ise dosyalar PostgreSQL’de saklanır (Vercel’in dosya sistemi kalıcı değildir) |
 | `GAME_ORIGIN` | önerilir | HTML5 oyunların servis edileceği ayrı alan adı |
 | `GITHUB_TOKEN` | | GitHub API hız sınırını yükseltir (opsiyonel) |
 
@@ -69,7 +81,7 @@ Gizli değerler yalnızca ortam değişkenlerinde tutulur; `.env*` dosyaları de
 ## Canlıya alma
 
 1. PostgreSQL oluşturun (ör. Neon) ve `DATABASE_URL`'i alın.
-2. Depoyu Vercel'e bağlayın; yukarıdaki değişkenleri **Production** ortamına girin.
+2. Depoyu Vercel'e bağlayın; yukarıdaki değişkenleri **Production** ortamına girin (`STORAGE_DRIVER=db` dahil).
 3. Build komutu: `prisma migrate deploy && next build`.
 4. `vercel.json` cron'u `/api/cron`'u günde bir çağırır; 10 dakikalık sıklık için `.github/workflows/cron.yml` kullanılır (repo secret: `APP_URL`, `CRON_SECRET`; repo değişkeni `CRON_ENABLED=true`).
 5. İlk kurulumda bir kez `npm run db:seed` (veya yalnızca yönetici hesabı) çalıştırın.

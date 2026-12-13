@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.10.0 — Tüm roller için arayüz
+- Katılımcı: başvuru formu (transkript yükleme, dinamik alanlar, süre içinde düzenleme), başvurularım ve davet onayı, takım alanı (görev panosu, devlog, destek, oyun kaydı, sürüm yükleme, jüri sürümü), oyun galerisi, oyun sayfası ve halkın favorisi oyu, sertifikalar, QR yoklama.
+- Organizatör: genel bakış ve CSV dışa aktarma, aşama takvimi, yayın durumu, başvuru puanlama/karar/seçim, takım ön izleme ve gerekçeli değişiklik, eğitim oturumu ve jüri kriterleri, eksik değerlendirme ve sıralama, Jam teması ve süre uzatma, duyurular, belge düzenleme.
+- Eğitmen: oturumlar, otomatik yenilenen süreli QR, manuel yoklama, hakediş. Jüri: taslak/gönder değerlendirme. Yönetici: kullanıcı ve rol yönetimi, yeni etkinlik.
+- Playwright uçtan uca testleri (CI'da ayrı iş), 404 ve panel hata ekranları.
+
 ## 0.9.0 — Oyun evreni arayüzü
 - Piksel art avatar: 6 başlangıç karakteri; saç, yüz, kıyafet, alt, ayakkabı, aksesuar ve renkler ayrı ayrı. Parçalar DB'de ayrı saklanır, her ekranda aynı çizilir.
 - XP ve seviye gerçek etkinlikten türetilir (devam, takım, teslim, sertifika); ağırlık, eşik, unvan ve kozmetik kilitleri DB'de.

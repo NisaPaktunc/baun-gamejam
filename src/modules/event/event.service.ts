@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
-import { authorize, can, type Principal } from "@/lib/authz";
+import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
 import {
   deleteChildSchema, eventCreateSchema, eventSettingsUpdateSchema, eventStatusSchema, eventUpdateSchema,
   faqSchema, phasesSchema, sponsorSchema, themeSchema,
@@ -219,4 +219,25 @@ export async function listPublicEvents(filter: { year?: number; archived?: boole
 
 export function parseSettings(raw: unknown) {
   return eventSettingsSchema.parse(raw);
+}
+
+/** Kullanıcının yönetebildiği etkinlikler: sistem yöneticisi hepsini, organizatör yalnızca kendi etkinliklerini görür. */
+export async function managedEvents(p: Principal | null) {
+  requireAuth(p);
+  const all = can(p, "system.manage");
+  const ids = p.roles.filter((r) => r.eventId && can(p, "event.manage", r.eventId)).map((r) => r.eventId as string);
+  if (!all && !ids.length) return [];
+  return db.event.findMany({
+    where: all ? {} : { id: { in: ids } },
+    orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+    select: { id: true, slug: true, name: true, year: true, status: true, _count: { select: { applications: true, teams: true } } },
+  });
+}
+
+/** Yönetim ekranı için etkinlik (yetki yoksa bulunamadı gibi davranır; varlığı sızdırmaz). */
+export async function eventForManage(p: Principal | null, slug: string) {
+  requireAuth(p);
+  const e = await db.event.findUnique({ where: { slug }, select: { id: true, slug: true, name: true, year: true, status: true, settings: true, phases: { orderBy: { startsAt: "asc" }, select: { type: true, startsAt: true, endsAt: true } } } });
+  if (!e || !can(p, "event.manage", e.id)) throw new AppError("NOT_FOUND", "Etkinlik bulunamadı.");
+  return { ...e, settings: parseSettings(e.settings) };
 }

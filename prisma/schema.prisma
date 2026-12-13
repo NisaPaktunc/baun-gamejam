@@ -1192,3 +1192,10 @@ model ProgressionConfig {
   levelThresholds  Int[]
   titles           Json
 }
+
+/// STORAGE_DRIVER=db iken dosya içeriği (salt okunur dosya sistemi olan sunucusuz ortamlar için, ör. Vercel).
+model StoredBlob {
+  key       String   @id
+  data      Bytes
+  createdAt DateTime @default(now())
+}

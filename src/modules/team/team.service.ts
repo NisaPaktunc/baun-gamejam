@@ -50,7 +50,7 @@ export async function applyGeneration(p: Principal | null, generationId: string,
     for (const [i, members] of teams.entries())
       await tx.team.create({ data: { eventId: g.eventId, name: `Takım ${i + 1}`, members: { create: members.map((m) => ({ eventId: g.eventId, userId: m.userId, category: m.category })) } } });
     await tx.teamGeneration.update({ where: { id: g.id }, data: { applied: true, reason } });
-    await notifyUsers(tx, teams.flat().map((m) => m.userId), { type: "team.assigned", title: "Takımın belli oldu", body: "Takım çalışma alanına göz at.", link: "/takimim" });
+    await notifyUsers(tx, teams.flat().map((m) => m.userId), { type: "team.assigned", title: "Takımın belli oldu", body: "Takım çalışma alanına göz at.", link: "/panel/takim" });
     await audit({ actorId: p.id, eventId: g.eventId, action: had ? "team.regenerate" : "team.generate", entity: "TeamGeneration", entityId: g.id, meta: reason ? { reason } : undefined }, tx);
   });
 }
@@ -131,4 +131,27 @@ export async function myTeam(p: Principal | null, eventId: string) {
 export async function generationHistory(p: Principal | null, eventId: string) {
   authorize(p, "team.manage", eventId);
   return db.teamGeneration.findMany({ where: { eventId }, orderBy: { createdAt: "desc" }, select: { id: true, seed: true, applied: true, reason: true, createdAt: true, snapshot: true } });
+}
+
+/** Kullanıcının yayındaki etkinlikteki takımı (yoksa null). Hedef kullanıcı istemciden alınmaz. */
+export async function myActiveTeamId(p: Principal | null) {
+  requireAuth(p);
+  const m = await db.teamMember.findFirst({ where: { userId: p.id, team: { event: { status: "PUBLISHED" } } }, orderBy: { joinedAt: "desc" }, select: { teamId: true, eventId: true } });
+  return m;
+}
+
+/** Organizatör takım ekranı: takımlar, üyeler ve son (uygulanmamış) ön izleme; isimler yalnızca yetkiliye. */
+export async function teamBoard(p: Principal | null, eventId: string) {
+  authorize(p, "team.manage", eventId);
+  const [teams, preview] = await Promise.all([
+    db.team.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, members: { select: { userId: true, category: true, user: { select: { fullName: true } } } } } }),
+    db.teamGeneration.findFirst({ where: { eventId, applied: false }, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, snapshot: true } }),
+  ]);
+  let previewTeamsNamed: { userId: string; category: string; name: string }[][] = [];
+  if (preview) {
+    const snap = preview.snapshot as unknown as { userId: string; category: string }[][];
+    const users = await db.user.findMany({ where: { id: { in: snap.flat().map((m) => m.userId) } }, select: { id: true, fullName: true } });
+    previewTeamsNamed = snap.map((t) => t.map((m) => ({ ...m, name: users.find((u) => u.id === m.userId)?.fullName ?? "-" })));
+  }
+  return { teams, preview: preview && { id: preview.id, createdAt: preview.createdAt, teams: previewTeamsNamed } };
 }

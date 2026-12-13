@@ -85,3 +85,9 @@ export async function getAnnouncement(p: Principal | null, id: string) {
   if (!a) throw new AppError("NOT_FOUND", "Duyuru bulunamadı.");
   return a;
 }
+
+/** Organizatör listesi: etkinliğin tüm duyuruları (zamanlanmışlar dahil). */
+export async function eventAnnouncements(p: Principal | null, eventId: string) {
+  authorize(p, "event.manage", eventId);
+  return db.announcement.findMany({ where: { eventId }, orderBy: { publishAt: "desc" }, take: 100, select: { id: true, title: true, body: true, audience: true, sendEmail: true, publishAt: true, deliveredAt: true } });
+}

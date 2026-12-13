@@ -325,3 +325,47 @@ export async function refreshGithub(p: Principal | null, applicationId: string, 
   if (snap) await db.application.update({ where: { id: applicationId }, data: { githubSnapshot: snap } });
   return snap;
 }
+
+/** Başvuru formu bağlamı: açık mı, bölümler, dinamik alanlar ve kullanıcının mevcut başvurusu (yalnızca kendisi). */
+export async function applicationFormContext(p: Principal | null, slug: string) {
+  requireAuth(p);
+  const e = await db.event.findUnique({
+    where: { slug },
+    select: { id: true, name: true, status: true, settings: true, phases: { where: { type: "APPLICATION" }, select: { startsAt: true, endsAt: true } }, formFields: { orderBy: { order: "asc" }, select: { key: true, label: true, type: true, required: true, options: true } } },
+  });
+  if (!e || e.status !== "PUBLISHED") throw new AppError("NOT_FOUND", "Etkinlik bulunamadı.");
+  const now = new Date();
+  const ph = e.phases[0];
+  const settings = parseSettings(e.settings);
+  const [faculties, mine] = await Promise.all([
+    db.faculty.findMany({ orderBy: { name: "asc" }, select: { name: true, departments: { orderBy: { name: "asc" }, select: { id: true, name: true } } } }),
+    db.application.findFirst({
+      where: { eventId: e.id, userId: p.id },
+      select: { id: true, status: true, studentNo: true, fullName: true, phone: true, departmentId: true, grade: true, gpa: true, category: true, transcriptFileId: true, githubUrl: true, portfolioUrl: true, experience: true, technologies: true, motivation: true, extra: true },
+    }),
+  ]);
+  const open = !!ph && now >= ph.startsAt && now <= ph.endsAt;
+  return {
+    event: { id: e.id, name: e.name, deadline: ph?.endsAt ?? null },
+    open,
+    canEdit: open && (!mine || (mine.status === "SUBMITTED" && settings.application.allowUpdateUntilDeadline)),
+    transcriptMaxMb: settings.application.transcriptMaxMb,
+    faculties, formFields: e.formFields,
+    mine: mine && { ...mine, gpa: Number(mine.gpa), extra: (mine.extra ?? {}) as Record<string, string> },
+  };
+}
+
+/** Değerlendirme ekranı: kriterler ve değerlendiricinin kendi verdiği puan/notlar (başkalarınınki bağımsızlık için gösterilmez). */
+export async function reviewContext(p: Principal | null, eventId: string, applicationIds: string[]) {
+  authorize(p, "application.review", eventId);
+  const [criteria, scores, notes] = await Promise.all([
+    db.selectionCriterion.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { id: true, name: true, maxScore: true, weight: true } }),
+    db.applicationScore.findMany({ where: { reviewerId: p.id, applicationId: { in: applicationIds } }, select: { applicationId: true, criterionId: true, score: true } }),
+    db.reviewerNote.findMany({ where: { reviewerId: p.id, applicationId: { in: applicationIds } }, select: { applicationId: true, note: true } }),
+  ]);
+  return {
+    criteria: criteria.map((c) => ({ ...c, weight: Number(c.weight) })),
+    myScores: Object.fromEntries(applicationIds.map((a) => [a, Object.fromEntries(scores.filter((s) => s.applicationId === a).map((s) => [s.criterionId, Number(s.score)]))])),
+    myNotes: Object.fromEntries(notes.map((n) => [n.applicationId, n.note])),
+  };
+}

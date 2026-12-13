@@ -21,3 +21,6 @@
 | Arşiv sayfaları | Kalıcı; yalnızca ad-soyad ve rol içerir |
 
 Kullanıcı silme talebinde hesap pasifleştirilir ve kişisel alanlar anonimleştirilir; arşivdeki ad-soyad talep üzerine kaldırılır.
+
+## Dosya yükleme boyutu (Vercel)
+Uygulama transkript (10 MB) ve oyun paketi (100 MB) dosyalarını server action ile alır (`next.config.ts` → `bodySizeLimit: 100mb`). Vercel sunucusuz fonksiyonları tek istekte yaklaşık 4.5 MB kabul eder. Vercel'de büyük oyun paketleri için takımların indirme bağlantısı alanını (itch.io vb.) kullanması önerilir; kendi sunucuda (Node) çalıştırıldığında sınır geçerli değildir.

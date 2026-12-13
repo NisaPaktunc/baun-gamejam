@@ -38,16 +38,30 @@ export function ActionForm({ action, children, success }: { action: Action; chil
   );
 }
 
-export function Field({ name, label, type = "text", state, autoComplete, defaultValue }: { name: string; label: string; type?: string; state: ActionState; autoComplete?: string; defaultValue?: string }) {
+type FieldProps = {
+  name: string; label: string; state: ActionState; type?: string; autoComplete?: string; defaultValue?: string | number;
+  required?: boolean; hint?: string; accept?: string; as?: "input" | "textarea" | "select"; options?: { value: string; label: string }[];
+  rows?: number; step?: string; min?: number; max?: number; maxLength?: number; placeholder?: string;
+};
+const INPUT = "pixel-corners w-full bg-bg-2 px-3 py-2.5 text-ink outline-none placeholder:text-muted/60 focus-visible:ring-2 focus-visible:ring-lime aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger file:mr-3 file:border-0 file:bg-violet file:px-3 file:py-1 file:text-ink";
+
+export function Field({ name, label, state, type = "text", required = true, hint, as = "input", options, defaultValue, ...rest }: FieldProps) {
   const err = state?.fieldErrors?.[name];
+  const common = {
+    id: name, name, required, defaultValue, "aria-invalid": !!err,
+    "aria-describedby": err ? `${name}-err` : hint ? `${name}-hint` : undefined, className: INPUT,
+  };
   return (
     <div>
-      <label htmlFor={name} className="eyebrow mb-1.5 block">{label}</label>
-      <input
-        id={name} name={name} type={type} required autoComplete={autoComplete} defaultValue={defaultValue}
-        aria-invalid={!!err} aria-describedby={err ? `${name}-err` : undefined}
-        className="pixel-corners w-full bg-bg-2 px-3 py-2.5 text-ink outline-none focus-visible:ring-2 focus-visible:ring-lime aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger"
-      />
+      <label htmlFor={name} className="eyebrow mb-1.5 block">{label}{!required && <span className="text-muted"> · isteğe bağlı</span>}</label>
+      {as === "textarea" ? <textarea {...common} rows={rest.rows ?? 4} maxLength={rest.maxLength} placeholder={rest.placeholder} />
+        : as === "select" ? (
+          <select {...common}>
+            <option value="">Seçin…</option>
+            {options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        ) : <input {...common} type={type} {...rest} />}
+      {hint && !err && <p id={`${name}-hint`} className="mt-1 text-xs text-muted">{hint}</p>}
       {err && <p id={`${name}-err`} className="mt-1 text-sm text-danger">{err}</p>}
     </div>
   );
