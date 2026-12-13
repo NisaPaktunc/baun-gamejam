@@ -31,7 +31,6 @@ test("ziyaretçi: girişsiz başvuru ana sayfadan tamamlanır", async ({ page })
   await page.waitForURL(/\/etkinlik\/game-jam-2027\/basvuru$/);
   const tag = Date.now();
   await page.fill("input[name=email]", `e2e-misafir-${tag}@ogr.balikesir.edu.tr`);
-  await page.fill("input[name=password]", "MisafirSifre123");
   await page.fill("input[name=fullName]", "E2E Misafir");
   await page.fill("input[name=studentNo]", String(tag).slice(-10));
   await page.fill("input[name=phone]", "05551112233");

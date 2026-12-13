@@ -17,24 +17,20 @@ export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, g
         <div className="space-y-8">
           <input type="hidden" name="eventId" value={eventId} />
           {mine && <><input type="hidden" name="applicationId" value={mine.id} /><input type="hidden" name="existingTranscriptId" value={mine.transcriptFileId} /></>}
-          {guest && (
-            <fieldset className="grid gap-4 md:grid-cols-2">
-              <legend className="mb-1 font-display text-xl font-bold">1 · Hesabın</legend>
-              <p className="text-sm text-muted md:col-span-2">Ayrıca kayıt olmana gerek yok: başvurunla birlikte hesabın da açılır. Sonucu bu e-posta ve şifreyle giriş yapıp takip edersin.</p>
-              <Field name="email" label="Üniversite e-postan" type="email" autoComplete="email" state={s}
-                placeholder={emailDomains[0] ? `ad.soyad@${emailDomains[0]}` : undefined} hint={emailDomains.length ? `Yalnızca @${emailDomains.join(", @")} adresleri kabul edilir.` : undefined} />
-              <Field name="password" label="Şifre belirle" type="password" autoComplete="new-password" state={s} hint="En az 10 karakter, harf ve rakam içersin." />
-            </fieldset>
-          )}
           <fieldset className="grid gap-4 md:grid-cols-2">
-            <legend className="mb-3 font-display text-xl font-bold">{guest ? 2 : 1} · Kimlik ve iletişim</legend>
+            <legend className="mb-3 font-display text-xl font-bold">1 · Kimlik ve iletişim</legend>
             <Field name="fullName" label="Ad soyad" state={s} autoComplete="name" defaultValue={mine?.fullName} />
             <Field name="studentNo" label="Öğrenci numarası" state={s} defaultValue={mine?.studentNo} />
+            {guest && (
+              <Field name="email" label="Üniversite e-postan" type="email" autoComplete="email" state={s}
+                placeholder={emailDomains[0] ? `ad.soyad@${emailDomains[0]}` : undefined}
+                hint={`${emailDomains.length ? `Yalnızca @${emailDomains.join(", @")} adresleri. ` : ""}Sonuç ve seçilirsen giriş bağlantın buraya gelir.`} />
+            )}
             <Field name="phone" label="Telefon" type="tel" state={s} autoComplete="tel" defaultValue={mine?.phone} placeholder="05xx xxx xx xx" />
             <Field name="departmentId" label="Fakülte / bölüm" as="select" options={deps} state={s} defaultValue={mine?.departmentId} />
           </fieldset>
           <fieldset className="grid gap-4 md:grid-cols-3">
-            <legend className="mb-3 font-display text-xl font-bold">{guest ? 3 : 2} · Akademik</legend>
+            <legend className="mb-3 font-display text-xl font-bold">2 · Akademik</legend>
             <Field name="grade" label="Sınıf" as="select" options={[1, 2, 3, 4, 5, 6].map((g) => ({ value: String(g), label: `${g}. sınıf` }))} state={s} defaultValue={mine?.grade} />
             <Field name="gpa" label="GNO" type="number" step="0.01" min={0} max={4} state={s} defaultValue={mine?.gpa} />
             <Field name="category" label="Kategori" as="select" options={[{ value: "PROGRAMMER", label: "Yazılımcı" }, { value: "DESIGNER", label: "Tasarımcı" }]} state={s} defaultValue={mine?.category} />
@@ -44,7 +40,7 @@ export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, g
             </div>
           </fieldset>
           <fieldset className="grid gap-4 md:grid-cols-2">
-            <legend className="mb-3 font-display text-xl font-bold">{guest ? 4 : 3} · Seni tanıyalım</legend>
+            <legend className="mb-3 font-display text-xl font-bold">3 · Seni tanıyalım</legend>
             <Field name="githubUrl" label="GitHub profili" type="url" required={false} state={s} defaultValue={mine?.githubUrl ?? ""} placeholder="https://github.com/kullanici" />
             <Field name="portfolioUrl" label="Portfolyo" type="url" required={false} state={s} defaultValue={mine?.portfolioUrl ?? ""} />
             <Field name="technologies" label="Kullandığın teknolojiler" required={false} state={s} defaultValue={mine?.technologies ?? ""} placeholder="Unity, Godot, Blender…" />

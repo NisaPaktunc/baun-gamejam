@@ -13,7 +13,8 @@ async function Notice({ searchParams }: { searchParams: Promise<{ durum?: string
 
 export default function Page({ searchParams }: PageProps<"/giris">) {
   return (
-    <AuthCard title="Giriş yap" footer={<><Link href="/kayit" className="underline">Hesap oluştur</Link> · <Link href="/sifremi-unuttum" className="underline">Şifremi unuttum</Link></>}>
+    <AuthCard title="Katılımcı girişi" footer={<><Link href="/basvuru" className="underline">Henüz seçilmedin mi? Başvur</Link> · <Link href="/sifremi-unuttum" className="underline">Şifremi unuttum</Link></>}>
+      <p className="mb-4 text-sm text-muted">Giriş, başvurusu kabul edilen katılımcılar ve etkinlik ekibi içindir. Seçildiysen e-postana gelen bağlantıyla şifreni belirle.</p>
       <Suspense><Notice searchParams={searchParams as Promise<{ durum?: string }>} /></Suspense>
       <LoginForm />
     </AuthCard>

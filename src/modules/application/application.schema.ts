@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { passwordSchema } from "@/lib/password";
 
 const optionalUrl = z.string().trim().url().max(300).refine((u) => /^https?:\/\//.test(u), "http(s) bağlantısı girin").optional().or(z.literal("").transform(() => undefined));
 
@@ -21,10 +20,9 @@ export const applicationSchema = z.object({
   extra: z.record(z.string(), z.string().max(2000)).optional(),
 });
 
-/** Girişsiz başvuru: başvuru alanlarına ek olarak hesap bilgileri (transkript dosyası ayrıca gelir). */
+/** Girişsiz başvuru: başvuru alanlarına ek olarak e-posta (şifre yok; transkript dosyası ayrıca gelir). */
 export const guestApplicationSchema = applicationSchema.omit({ transcriptFileId: true }).extend({
   email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin").max(254),
-  password: passwordSchema,
 });
 
 export const listFilterSchema = z.object({

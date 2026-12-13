@@ -20,7 +20,7 @@ export default function Home() {
           <Link href="/basvuru" className="btn-primary glow-lime">Hemen başvur ▸</Link>
           <Link href="/etkinlikler" className="btn-ghost">Etkinlikleri keşfet</Link>
           <Link href="/oyunlar" className="btn-ghost">Oyunlar</Link>
-          <Link href="/giris" className="btn-ghost">Giriş yap</Link>
+          <Link href="/giris" className="btn-ghost">Katılımcı girişi</Link>
         </div>
       </div>
       <Suspense fallback={null}><OpenCall /></Suspense>

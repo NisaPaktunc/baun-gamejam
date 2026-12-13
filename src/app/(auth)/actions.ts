@@ -8,13 +8,6 @@ import { revokeSession } from "@/modules/auth/session.repo";
 
 const form = (fd: FormData) => Object.fromEntries(fd);
 
-export async function registerAction(_: ActionState, fd: FormData) {
-  return runAction(async () => {
-    await auth.register(form(fd), await requestMeta());
-    return { ok: true };
-  });
-}
-
 export async function loginAction(_: ActionState, fd: FormData) {
   let mustChange = false;
   const r = await runAction(async () => {

@@ -5,7 +5,7 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   "auth.activation": { subject: "Hesabınızı etkinleştirin", body: "Merhaba {{name}},\n\nHesabınızı etkinleştirip şifrenizi belirlemek için: {{url}}" },
   announcement: { subject: "{{title}}", body: "Merhaba {{name}},\n\n{{body}}" },
   "application.received": { subject: "{{event}} başvurunuz alındı", body: "Merhaba {{name}},\n\n{{event}} için başvurunuz alındı. Sonucu panelinizden takip edebilirsiniz." },
-  "application.accepted": { subject: "{{event}} başvurunuz kabul edildi", body: "Tebrikler {{name}}!\n\n{{event}} için kabul edildiniz. Katılımınızı {{deadline}} tarihine kadar onaylayın: {{url}}" },
+  "application.accepted": { subject: "{{event}} başvurunuz kabul edildi", body: "Tebrikler {{name}}!\n\n{{event}} için kabul edildiniz. Aşağıdaki bağlantıdan giriş yapıp (ilk kez giriyorsanız şifrenizi belirleyip) katılımınızı {{deadline}} tarihine kadar onaylayın: {{url}}" },
   "application.rejected": { subject: "Başvuru sonucu", body: "Merhaba {{name}},\n\nBu yıl başvurunuzu kabul edemedik. Sonraki etkinliklerde başvurunuza öncelik tanınacaktır." },
 };
 

@@ -15,7 +15,7 @@ async function View({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const c = await applicationFormContext(await getPrincipal(), slug).catch((e) => { if (e instanceof AppError && e.code === "NOT_FOUND") notFound(); throw e; });
   const steps = c.guest
-    ? ["Formu doldur, transkriptini (PDF) ekle.", "E-postana gelen bağlantıyla hesabını doğrula.", "Değerlendirme sonucunu panelinden takip et."]
+    ? ["Formu doldur, transkriptini (PDF) ekle. Hesap ya da şifre gerekmez.", "Başvurular puanlanır, sonuç e-postana gelir.", "Seçilirsen e-postadaki bağlantıyla şifreni belirler, panele girersin."]
     : ["Formu doldur, transkriptini (PDF) ekle.", "Son tarihe kadar başvurunu güncelleyebilirsin.", "Değerlendirme sonucunu panelinden takip et."];
   return (
     <PageShell wide eyebrow={c.event.name} title={c.mine ? "Başvurun" : "Başvuru formu"}
@@ -40,7 +40,7 @@ async function View({ params }: { params: Promise<{ slug: string }> }) {
             <Link href={`/etkinlik/${c.event.slug}`} className="mt-4 inline-block text-sm underline">Etkinlik ayrıntıları</Link>
           </Panel>
           {c.guest && (
-            <p className="text-sm text-muted">Zaten hesabın var mı? <Link href="/giris" className="text-lime underline">Giriş yap</Link>, başvurunu oradan gönder.</p>
+            <p className="text-sm text-muted">Seçilen katılımcı ya da etkinlik ekibindensen <Link href="/giris" className="text-lime underline">giriş yap</Link>.</p>
           )}
         </aside>
         <div className="lg:order-1 lg:col-span-8">

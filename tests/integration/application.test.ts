@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { loadPrincipal, type Principal } from "@/lib/authz";
 import * as appSvc from "@/modules/application/application.service";
+import * as authSvc from "@/modules/auth/auth.service";
 import { uploadFile, readFileFor } from "@/modules/files/files.service";
 import { processOutbox } from "@/modules/notify/outbox-worker";
 import { defaultEventSettings } from "@/modules/event/settings.schema";
@@ -96,27 +97,43 @@ describe("başvuru", () => {
 describe("girişsiz başvuru", () => {
   const guestInput = (eid: string, email: string, studentNo = String(Math.floor(1e10 + Math.random() * 9e10))) => ({
     eventId: eid, studentNo, fullName: "Sentetik Ziyaretçi", phone: "05551234567", departmentId,
-    grade: "2", gpa: "3.10", category: "DESIGNER", email, password: "GucluSifre123",
+    grade: "2", gpa: "3.10", category: "DESIGNER", email,
   });
   const meta = () => ({ ip: `guest-${uid()}` });
 
-  it("hesap, transkript ve başvuru birlikte oluşur; hesap doğrulanana kadar değerlendirmede görünmez", async () => {
+  it("şifresiz başvuru sahibi, transkript ve başvuru birlikte oluşur; giriş ve şifre sıfırlama kapalıdır", async () => {
     const email = `${uid()}@ogr.balikesir.edu.tr`;
     const r = await appSvc.submitGuestApplication(guestInput(eventId, email), { name: "t.pdf", data: PDF }, meta());
     const u = await db.user.findUniqueOrThrow({ where: { email }, include: { roles: true } });
     users.push(u.id);
-    expect(u.emailVerifiedAt).toBeNull();
+    expect(u.passwordHash).toBeNull();
     expect(u.roles.map((x) => x.role)).toEqual(["APPLICANT"]);
     const app = await db.application.findUniqueOrThrow({ where: { id: r.id } });
     expect((await db.fileObject.findUniqueOrThrow({ where: { id: app.transcriptFileId } })).ownerId).toBe(u.id);
-    const list = await appSvc.listApplications(org, { eventId });
-    expect(list.items.some((i) => i.id === r.id)).toBe(false);
-    await db.user.update({ where: { id: u.id }, data: { emailVerifiedAt: new Date() } });
-    const list2 = await appSvc.listApplications(org, { eventId });
-    expect(list2.items.some((i) => i.id === r.id)).toBe(true);
+    expect((await appSvc.listApplications(org, { eventId })).items.some((i) => i.id === r.id)).toBe(true);
+    await expect(authSvc.login({ email, password: "HerhangiSifre123" }, {})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await authSvc.requestPasswordReset({ email }, {});
+    expect(await db.oneTimeToken.count({ where: { userId: u.id } })).toBe(0);
   });
 
-  it("üniversite dışı e-posta, kayıtlı e-posta ve eksik transkript reddedilir", async () => {
+  it("kabul edilen girişsiz başvurana aktivasyon bağlantısı gider, şifre belirleyince giriş yapar", async () => {
+    const eid = await newEvent();
+    await db.roleAssignment.create({ data: { userId: org.id, role: "ORGANIZER", eventId: eid } });
+    const o = (await loadPrincipal(org.id))!;
+    const email = `${uid()}@ogr.balikesir.edu.tr`;
+    const r = await appSvc.submitGuestApplication(guestInput(eid, email), { name: "t.pdf", data: PDF }, meta());
+    const u = await db.user.findUniqueOrThrow({ where: { email } });
+    users.push(u.id);
+    await appSvc.decide(o, { applicationId: r.id, decision: "ACCEPTED", reason: "Test kabulü" });
+    expect(await db.oneTimeToken.count({ where: { userId: u.id, type: "ACTIVATION" } })).toBe(1);
+    const mail = await db.emailOutbox.findFirstOrThrow({ where: { toEmail: email, templateKey: "application.accepted" } });
+    expect(JSON.stringify(mail.payload)).toContain("/aktivasyon?token=");
+    const token = decodeURIComponent(JSON.stringify(mail.payload).match(/token=([^"&]+)/)![1]);
+    await authSvc.resetPassword({ token, password: "YeniSifre12345" }, {}, "ACTIVATION");
+    await expect(authSvc.login({ email, password: "YeniSifre12345" }, {})).resolves.toHaveProperty("token");
+  });
+
+  it("üniversite dışı e-posta, şifreli hesabın e-postası ve eksik/geçersiz transkript reddedilir", async () => {
     await expect(appSvc.submitGuestApplication(guestInput(eventId, `${uid()}@example.com`), { name: "t.pdf", data: PDF }, meta())).rejects.toMatchObject({ code: "VALIDATION" });
     await expect(appSvc.submitGuestApplication(guestInput(eventId, `${uid()}@ogr.balikesir.edu.tr`), null, meta())).rejects.toMatchObject({ code: "VALIDATION" });
     const existing = await makeUser();
@@ -125,7 +142,7 @@ describe("girişsiz başvuru", () => {
     await expect(appSvc.submitGuestApplication(guestInput(eventId, `${uid()}@ogr.balikesir.edu.tr`), { name: "t.txt", data: Buffer.from("merhaba") }, meta())).rejects.toMatchObject({ code: "VALIDATION" });
   });
 
-  it("aynı öğrenci numarasıyla ikinci başvuruda hesap da oluşmaz (tek transaction)", async () => {
+  it("aynı öğrenci numarasıyla ikinci başvuruda kayıt da oluşmaz (tek transaction)", async () => {
     const { studentNo } = await applicant(eventId);
     const email = `${uid()}@ogr.balikesir.edu.tr`;
     await expect(appSvc.submitGuestApplication(guestInput(eventId, email, studentNo), { name: "t.pdf", data: PDF }, meta())).rejects.toMatchObject({ code: "CONFLICT" });

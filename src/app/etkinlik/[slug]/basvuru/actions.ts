@@ -25,7 +25,7 @@ export async function guestApplyAction(_: ActionState, fd: FormData): Promise<Ac
     const file = fd.get("transcript");
     const transcript = file instanceof File && file.size > 0 ? { name: file.name, data: Buffer.from(await file.arrayBuffer()) } : null;
     const str = strOf(fd);
-    const res = await submitGuestApplication({ ...formInput(fd), email: str("email"), password: str("password") }, transcript, await requestMeta());
+    const res = await submitGuestApplication({ ...formInput(fd), email: str("email") }, transcript, await requestMeta());
     slug = res.eventSlug;
   });
   if (r?.error || !slug) return r;

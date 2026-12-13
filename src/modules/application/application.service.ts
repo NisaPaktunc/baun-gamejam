@@ -9,7 +9,6 @@ import { authorize, requireAuth, type Principal } from "@/lib/authz";
 import { parseSettings } from "@/modules/event/event.service";
 import { enqueueEmail } from "@/modules/notify/outbox";
 import { applicationSchema, decisionSchema, guestApplicationSchema, listFilterSchema, scoreSchema } from "./application.schema";
-import { hashPassword } from "@/lib/password";
 import { rateLimit } from "@/lib/rate-limit";
 import { storeValidatedFile } from "@/modules/files/files.service";
 import { issueToken } from "@/modules/auth/token.repo";
@@ -59,21 +58,20 @@ export async function submitApplication(p: Principal | null, input: unknown) {
 }
 
 /**
- * Girişsiz başvuru: hesap + transkript + başvuru tek transaction'da oluşturulur.
- * Hesap doğrulanmamış başlar; doğrulama bağlantısı e-postayla gider. Doğrulanmamış hesapların
- * başvuruları değerlendirme listesinde görünmez (yalnızca doğrulanmış üniversite e-postası kuralı korunur).
+ * Girişsiz başvuru: ziyaretçiden şifre istenmez. E-postaya bağlı, şifresiz (giriş yapamayan) bir başvuru
+ * sahibi kaydı, transkript ve başvuru tek transaction'da oluşturulur. Giriş yalnızca kabul edilenlere açılır:
+ * kabulde aktivasyon bağlantısı gider (acceptInTx), şifre o zaman belirlenir ve e-posta o zaman doğrulanır.
  */
 export async function submitGuestApplication(input: unknown, transcript: { name: string; data: Buffer } | null, meta: { ip?: string | null }) {
   await rateLimit(`guest-apply:${meta.ip ?? "?"}`, 10, 3600);
-  const { email, password, ...data } = guestApplicationSchema.parse(input);
+  const { email, ...data } = guestApplicationSchema.parse(input);
   if (!transcript || transcript.data.length === 0) throw new AppError("VALIDATION", "Transkript (PDF) yükleyin.");
   const { settings } = await openApplicationEvent(db, data.eventId);
   if (!settings.application.allowedEmailDomains.includes(email.split("@")[1]))
     throw new AppError("VALIDATION", `Başvuru için üniversite e-postanı kullan (@${settings.application.allowedEmailDomains.join(", @")}).`);
   if (transcript.data.length > settings.application.transcriptMaxMb * 1024 * 1024) throw new AppError("VALIDATION", "Transkript boyutu sınırı aşıyor.");
-  if (await db.user.findUnique({ where: { email }, select: { id: true } }))
-    throw new AppError("CONFLICT", "Bu e-posta ile bir hesap var. Giriş yapıp başvurunu oradan gönder.");
-  const passwordHash = await hashPassword(password);
+  const existing = await db.user.findUnique({ where: { email }, select: { id: true, passwordHash: true } });
+  if (existing?.passwordHash) throw new AppError("CONFLICT", "Bu e-postanın bir hesabı var. Giriş yapıp başvurunu oradan gönder.");
   const stored = await storeValidatedFile("transcript", transcript);
   try {
     return await db.$transaction(async (tx) => {
@@ -81,17 +79,16 @@ export async function submitGuestApplication(input: unknown, transcript: { name:
       for (const f of event.formFields)
         if (f.required && !data.extra?.[f.key]?.trim()) throw new AppError("VALIDATION", `"${f.label}" alanı zorunlu.`);
       const extra = Object.fromEntries(Object.entries(data.extra ?? {}).filter(([k]) => event.formFields.some((f) => f.key === k)));
-      const user = await tx.user.create({ data: { email, fullName: data.fullName, passwordHash, roles: { create: { role: "APPLICANT" } } }, select: { id: true } });
-      const file = await tx.fileObject.create({ data: stored.record(user.id), select: { id: true } });
+      // Önceki yıllarda şifresiz başvurmuş kişi aynı kayıtla yeniden başvurabilir.
+      const userId = existing?.id ?? (await tx.user.create({ data: { email, fullName: data.fullName, roles: { create: { role: "APPLICANT" } } }, select: { id: true } })).id;
+      const file = await tx.fileObject.create({ data: stored.record(userId), select: { id: true } });
       const app = await tx.application.create({
-        data: { ...data, extra, email, userId: user.id, transcriptFileId: file.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
+        data: { ...data, extra, email, userId, transcriptFileId: file.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
         select: { id: true, status: true },
       });
-      const token = await issueToken(user.id, "EMAIL_VERIFY", tx);
-      await enqueueEmail(email, "auth.verify_email", { name: data.fullName, url: `${env.APP_URL}/e-posta-dogrula?token=${encodeURIComponent(token)}` }, tx);
       await enqueueEmail(email, "application.received", { name: data.fullName, event: event.name }, tx);
-      await audit({ actorId: user.id, action: "user.register", entity: "User", entityId: user.id, ip: meta.ip }, tx);
-      await audit({ actorId: user.id, eventId: event.id, action: "application.submit_guest", entity: "Application", entityId: app.id }, tx);
+      if (!existing) await audit({ actorId: userId, action: "user.register_guest", entity: "User", entityId: userId, ip: meta.ip }, tx);
+      await audit({ actorId: userId, eventId: event.id, action: "application.submit_guest", entity: "Application", entityId: app.id }, tx);
       return { ...app, eventSlug: event.slug };
     });
   } catch (e) {
@@ -137,7 +134,7 @@ export async function listApplications(p: Principal | null, input: unknown) {
   const f = listFilterSchema.parse(input);
   authorize(p, "application.review", f.eventId);
   const where: Prisma.ApplicationWhereInput = {
-    eventId: f.eventId, status: f.status, category: f.category, grade: f.grade, departmentId: f.departmentId, user: { emailVerifiedAt: { not: null } },
+    eventId: f.eventId, status: f.status, category: f.category, grade: f.grade, departmentId: f.departmentId,
     ...(f.q && { OR: [{ fullName: { contains: f.q, mode: "insensitive" } }, { studentNo: { contains: f.q } }] }),
   };
   const [total, items] = await Promise.all([
@@ -220,7 +217,7 @@ export async function computeRanking(p: Principal | null, eventId: string) {
   const event = await db.event.findUniqueOrThrow({ where: { id: eventId }, include: { criteria: true } });
   const s = parseSettings(event.settings);
   const apps = await db.application.findMany({
-    where: { eventId, status: { in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] }, user: { emailVerifiedAt: { not: null } } },
+    where: { eventId, status: { in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] } },
     select: { id: true, studentNo: true, grade: true, gpa: true, category: true, submittedAt: true, scores: { select: { criterionId: true, score: true } } },
   });
   const prev = await previousRejections(eventId, apps.map((a) => a.studentNo));
@@ -257,7 +254,12 @@ async function acceptInTx(tx: Tx, appId: string, actorId: string | null, reason:
   await tx.application.update({ where: { id: appId }, data: { status: "ACCEPTED", isReserve: false, manualOverride: manual, decisionNote: reason } });
   const deadline = new Date(Date.now() + s.selection.invitationDays * 86400_000);
   await tx.invitation.upsert({ where: { applicationId: appId }, create: { applicationId: appId, deadline }, update: { deadline, status: "PENDING", respondedAt: null } });
-  await enqueueEmail(app.email, "application.accepted", { name: app.fullName, event: app.event.name, deadline: deadline.toISOString(), url: `${env.APP_URL}/basvurularim` }, tx);
+  // Girişsiz başvuranın henüz şifresi yok: kabul edilince giriş için aktivasyon bağlantısı alır.
+  const owner = await tx.user.findUniqueOrThrow({ where: { id: app.userId }, select: { passwordHash: true } });
+  const url = owner.passwordHash
+    ? `${env.APP_URL}/panel/basvurularim`
+    : `${env.APP_URL}/aktivasyon?token=${encodeURIComponent(await issueToken(app.userId, "ACTIVATION", tx))}`;
+  await enqueueEmail(app.email, "application.accepted", { name: app.fullName, event: app.event.name, deadline: deadline.toISOString(), url }, tx);
   await audit({ actorId, eventId: app.eventId, action: manual ? "application.accept_manual" : "application.accept", entity: "Application", entityId: appId, meta: reason ? { reason } : undefined }, tx);
 }
 

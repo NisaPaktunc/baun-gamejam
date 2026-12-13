@@ -82,8 +82,10 @@ export async function login(input: unknown, meta: RequestMeta) {
 export async function requestPasswordReset(input: unknown, meta: RequestMeta) {
   const { email } = requestResetSchema.parse(input);
   await rateLimit(`reset:${sha256(email)}`, AUTH.resetRate.limit, AUTH.resetRate.windowSec);
-  const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, fullName: true, isActive: true } });
-  if (user?.isActive) {
+  const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, fullName: true, isActive: true, passwordHash: true } });
+  // Şifresiz (girişsiz başvurmuş) kişi yalnızca kabul edildiyse şifre belirleyebilir: giriş seçilenlere açıktır.
+  const mayLogin = !!user?.passwordHash || (!!user && (await db.application.count({ where: { userId: user.id, status: "ACCEPTED" } })) > 0);
+  if (user?.isActive && mayLogin) {
     await db.$transaction(async (tx) => {
       const token = await issueToken(user.id, "PASSWORD_RESET", tx);
       await enqueueEmail(user.email, "auth.password_reset", { name: user.fullName, url: link("/sifre-sifirla", token) }, tx);
