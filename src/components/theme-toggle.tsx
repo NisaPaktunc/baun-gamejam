@@ -22,4 +22,4 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
 }
 
 /** İlk boyamadan önce çalışan küçük betik: tema yanıp sönmesini önler. */
-export const themeBootScript = `try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t}catch(e){}`;
+export const themeBootScript = `try{var t=localStorage.getItem("theme")||"dark";document.documentElement.dataset.theme=t}catch(e){}`;

@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { runAction, type ActionState } from "@/lib/action";
 import { clearSessionCookie, getCurrentUser, getSessionToken, requestMeta, setSessionCookie } from "@/lib/auth/current";
@@ -9,12 +10,15 @@ import { revokeSession } from "@/modules/auth/session.repo";
 const form = (fd: FormData) => Object.fromEntries(fd);
 
 /** Yalnızca site içi göreli yollara dönülür (açık yönlendirme yok). */
-const safeNext = (v: FormDataEntryValue | null) => (typeof v === "string" && /^\/(?![/\\])[\w\-./?=&%]*$/.test(v) ? v : "/panel");
+const safeNext = (v: string | null | undefined) => (typeof v === "string" && /^\/(?![/\\])[\w\-./?=&%]*$/.test(v) ? v : "/panel");
+/** Giriş sayfasının ?sonra= parametresi (ör. QR yoklama bağlantısı); yalnızca aynı sitenin göreli yolu kabul edilir. */
+async function nextFromReferer() {
+  try { return new URL((await headers()).get("referer") ?? "").searchParams.get("sonra"); } catch { return null; }
+}
 
 export async function loginAction(_: ActionState, fd: FormData) {
   let mustChange = false;
-  const next = safeNext(fd.get("next"));
-  fd.delete("next");
+  const next = safeNext(await nextFromReferer());
   const r = await runAction(async () => {
     const { token, mustChangePassword } = await auth.login(form(fd), await requestMeta());
     await setSessionCookie(token);
