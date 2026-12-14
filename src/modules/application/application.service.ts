@@ -160,6 +160,7 @@ export async function listApplications(p: Principal | null, input: unknown) {
       select: {
         id: true, fullName: true, studentNo: true, grade: true, gpa: true, category: true, status: true, isReserve: true,
         finalScore: true, githubUrl: true, portfolioUrl: true, transcriptFileId: true, submittedAt: true,
+        experience: true, technologies: true, motivation: true, extra: true, githubSnapshot: true, flexibleRole: true, skillLevel: true,
         department: { select: { name: true, faculty: { select: { name: true } } } },
       },
     }),

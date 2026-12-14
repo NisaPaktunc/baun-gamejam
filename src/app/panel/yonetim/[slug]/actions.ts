@@ -5,7 +5,7 @@ import { AppError } from "@/lib/errors";
 import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal } from "@/lib/auth/current";
 import { setPhases, setStatus } from "@/modules/event/event.service";
-import { decide, finalizeSelection, scoreApplication } from "@/modules/application/application.service";
+import { decide, finalizeSelection, refreshGithub, scoreApplication } from "@/modules/application/application.service";
 import { applyGeneration, moveMember, previewTeams, removeParticipant } from "@/modules/team/team.service";
 import { extendJam, setJamTheme, updateTicket } from "@/modules/jam/jam.service";
 import { createAnnouncement } from "@/modules/announce/announce.service";
@@ -113,4 +113,10 @@ export async function removeParticipantAction(_: ActionState, fd: FormData) {
 export async function ticketAction(_: ActionState, fd: FormData) {
   const r = await runAction(async () => { await updateTicket(await getPrincipal(), id.parse(s(fd, "ticketId")), z.enum(["IN_PROGRESS", "RESOLVED"]).parse(s(fd, "status"))); });
   revalidatePath("/panel", "layout"); return r;
+}
+export async function githubAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let found = true;
+  const r = await runAction(async () => { found = !!(await refreshGithub(await getPrincipal(), id.parse(s(fd, "applicationId")))); });
+  refresh();
+  return r?.ok ? { ok: true, fieldErrors: { info: found ? "GitHub özeti güncellendi." : "GitHub'a ulaşılamadı; başvuru etkilenmedi, sonra tekrar deneyin." } } : r;
 }
