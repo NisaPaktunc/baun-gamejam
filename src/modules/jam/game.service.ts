@@ -156,3 +156,12 @@ export async function listPublishedGames(input: unknown) {
     select: { slug: true, title: true, genre: true, engine: true, coverFileId: true, event: { select: { name: true, year: true, slug: true } }, team: { select: { name: true } }, finalVersion: { select: { isHtml5: true } }, awards: { select: { rank: true, category: { select: { name: true } } } } },
   });
 }
+
+/** Organizatör oyun listesi: teslim/kesinleşme/yayın durumu. */
+export async function eventGames(p: Principal | null, eventId: string) {
+  authorize(p, "event.manage", eventId);
+  return db.game.findMany({
+    where: { eventId }, orderBy: { title: "asc" },
+    select: { id: true, slug: true, title: true, genre: true, isPublished: true, finalVersionId: true, team: { select: { name: true } }, _count: { select: { versions: true } } },
+  });
+}

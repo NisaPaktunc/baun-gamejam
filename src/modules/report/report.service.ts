@@ -83,3 +83,16 @@ export async function dashboardCsv(p: Principal | null, eventId: string) {
   rows.push(["Başvuru", "Tekrar başvuran", d.applications.repeatApplicants]);
   return toCsv(rows);
 }
+
+/** Etkinliğin denetim kaydı (organizatör). Kayıtlarda kişisel veri tutulmaz; yalnızca kimin neyi ne zaman yaptığı. */
+export async function eventAuditLog(p: Principal | null, eventId: string, opts: { prefix?: string; take?: number } = {}) {
+  authorize(p, "event.manage", eventId);
+  const rows = await db.auditLog.findMany({
+    where: { eventId, ...(opts.prefix && { action: { startsWith: opts.prefix } }) },
+    orderBy: { createdAt: "desc" }, take: Math.min(opts.take ?? 100, 300),
+    select: { id: true, actorId: true, action: true, entity: true, createdAt: true, meta: true },
+  });
+  const actors = await db.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId).filter((x): x is string => !!x))] } }, select: { id: true, fullName: true } });
+  const name = new Map(actors.map((a) => [a.id, a.fullName]));
+  return rows.map((r) => ({ ...r, actor: r.actorId ? name.get(r.actorId) ?? "—" : "Sistem" }));
+}

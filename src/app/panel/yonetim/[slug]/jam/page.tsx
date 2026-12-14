@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { getPrincipal } from "@/lib/auth/current";
 import { eventForManage } from "@/modules/event/event.service";
-import { getJamInfo, jamOverview } from "@/modules/jam/jam.service";
+import { eventTickets, getJamInfo, jamOverview } from "@/modules/jam/jam.service";
+import { TicketList } from "@/components/tickets";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, Panel, Table, fmtDate, inputCls, toTrInput } from "@/components/ui";
 import { extendAction, themeAction } from "../actions";
@@ -9,7 +10,7 @@ import { extendAction, themeAction } from "../actions";
 async function Jam({ params }: { params: Promise<{ slug: string }> }) {
   const p = await getPrincipal();
   const e = await eventForManage(p, (await params).slug);
-  const [info, teams] = await Promise.all([getJamInfo(p, e.id).catch(() => null), jamOverview(p, e.id)]);
+  const [info, teams, tickets] = await Promise.all([getJamInfo(p, e.id).catch(() => null), jamOverview(p, e.id), eventTickets(p, e.id)]);
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       <Panel title="Tema (açıklanana kadar katılımcılardan gizli)" className="lg:col-span-6">
@@ -37,6 +38,9 @@ async function Jam({ params }: { params: Promise<{ slug: string }> }) {
             t.openTickets ? <Badge key="o" tone="danger">{t.openTickets}</Badge> : 0, t.versions,
             <Badge key="s" tone={t.finalized ? "lime" : t.submitted ? "violet" : "muted"}>{t.finalized ? "Jüriye sunuldu" : t.submitted ? "Teslim var" : "Teslim yok"}</Badge>,
           ])} />
+      </Panel>
+      <Panel title={`Destek talepleri (mentor çağrıları) · ${tickets.filter((t) => t.status !== "RESOLVED").length} açık`} className="lg:col-span-12">
+        <TicketList tickets={tickets} />
       </Panel>
     </div>
   );

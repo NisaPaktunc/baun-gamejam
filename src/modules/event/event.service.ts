@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
 import {
   deleteChildSchema, eventCreateSchema, eventSettingsUpdateSchema, eventStatusSchema, eventUpdateSchema,
-  faqSchema, phasesSchema, sponsorSchema, themeSchema,
+  faqSchema, formFieldSchema, phasesSchema, selectionCriteriaSchema, sponsorSchema, themeSchema,
 } from "./event.schema";
 import { defaultEventSettings, eventSettingsSchema } from "./settings.schema";
 
@@ -184,6 +184,66 @@ export async function removeSponsor(p: Principal | null, input: unknown) {
     if (r.count === 0) throw new AppError("NOT_FOUND", "Kayıt bulunamadı.");
     await audit({ actorId: p.id, eventId, action: "sponsor.delete", entity: "Sponsor", entityId: id }, tx);
   });
+}
+
+/**
+ * Başvuru değerlendirme kriterleri ve ağırlıkları (Gereksinim 04, 20).
+ * Puanlama başladıktan sonra kriterler değiştirilemez: verilmiş puanların anlamı korunur.
+ */
+export async function setSelectionCriteria(p: Principal | null, input: unknown) {
+  const { eventId, criteria } = selectionCriteriaSchema.parse(input);
+  authorize(p, "event.manage", eventId);
+  await db.$transaction(async (tx) => {
+    await loadEditable(tx, eventId);
+    if (await tx.applicationScore.count({ where: { criterion: { eventId } } })) throw new AppError("CONFLICT", "Puanlama başladı; kriterler artık değiştirilemez.");
+    await tx.selectionCriterion.deleteMany({ where: { eventId } });
+    await tx.selectionCriterion.createMany({ data: criteria.map((c, order) => ({ eventId, ...c, order })) });
+    await audit({ actorId: p.id, eventId, action: "selection.criteria", entity: "Event", entityId: eventId, meta: { count: criteria.length } }, tx);
+  });
+}
+
+/** Etkinliğe özel ek başvuru alanı (dinamik form, Gereksinim 03). */
+export async function addFormField(p: Principal | null, input: unknown) {
+  const { eventId, ...f } = formFieldSchema.parse(input);
+  authorize(p, "event.manage", eventId);
+  return db.$transaction(async (tx) => {
+    await loadEditable(tx, eventId);
+    if (await tx.applicationFormField.findUnique({ where: { eventId_key: { eventId, key: f.key } } })) throw new AppError("CONFLICT", "Bu anahtarla bir alan zaten var.");
+    const order = await tx.applicationFormField.count({ where: { eventId } });
+    const row = await tx.applicationFormField.create({ data: { eventId, ...f, options: f.type === "SELECT" ? f.options : undefined, order } });
+    await audit({ actorId: p.id, eventId, action: "form.field_add", entity: "ApplicationFormField", entityId: row.id }, tx);
+    return row;
+  });
+}
+
+export async function removeFormField(p: Principal | null, input: unknown) {
+  const { eventId, id } = deleteChildSchema.parse(input);
+  authorize(p, "event.manage", eventId);
+  await db.$transaction(async (tx) => {
+    await loadEditable(tx, eventId);
+    const r = await tx.applicationFormField.deleteMany({ where: { id, eventId } });
+    if (r.count === 0) throw new AppError("NOT_FOUND", "Kayıt bulunamadı.");
+    await audit({ actorId: p.id, eventId, action: "form.field_remove", entity: "ApplicationFormField", entityId: id }, tx);
+  });
+}
+
+/** Ayarlar ekranı: tema sürümleri, SSS, sponsorlar, kriterler, dinamik alanlar (yalnızca yöneticiler). */
+export async function eventConfig(p: Principal | null, eventId: string) {
+  authorize(p, "event.manage", eventId);
+  const [event, themes, faqs, sponsors, criteria, formFields, scored] = await Promise.all([
+    db.event.findUniqueOrThrow({ where: { id: eventId }, select: { name: true, description: true, location: true, contact: true, rules: true } }),
+    db.eventTheme.findMany({ where: { eventId }, orderBy: { version: "desc" }, select: { version: true, isActive: true, primaryColor: true, secondaryColor: true, fontFamily: true, layout: true, createdAt: true } }),
+    db.faqItem.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { id: true, question: true, answer: true } }),
+    db.sponsor.findMany({ where: { eventId }, orderBy: { name: "asc" }, select: { id: true, name: true, url: true, category: true, cashAmount: true, inKindNote: true } }),
+    db.selectionCriterion.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { name: true, weight: true, maxScore: true } }),
+    db.applicationFormField.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { id: true, key: true, label: true, type: true, required: true, options: true } }),
+    db.applicationScore.count({ where: { criterion: { eventId } } }),
+  ]);
+  return {
+    event, themes, faqs, formFields, criteriaLocked: scored > 0,
+    sponsors: sponsors.map((x) => ({ ...x, cashAmount: x.cashAmount == null ? null : Number(x.cashAmount) })),
+    criteria: criteria.map((c) => ({ ...c, weight: Number(c.weight) })),
+  };
 }
 
 /**

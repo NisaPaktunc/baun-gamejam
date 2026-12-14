@@ -1,20 +1,23 @@
 import { Suspense } from "react";
 import { getPrincipal } from "@/lib/auth/current";
 import { eventForManage } from "@/modules/event/event.service";
-import { teamBoard } from "@/modules/team/team.service";
+import { generationHistory, teamBoard } from "@/modules/team/team.service";
+import { missingCreativeInputs } from "@/modules/team/creative.service";
+import { eventAuditLog } from "@/modules/report/report.service";
 import { avatarsFor } from "@/modules/avatar/avatar.service";
 import { MiniForm } from "@/components/mini-form";
 import { AvatarBadge } from "@/components/pixel-avatar";
 import { Badge, Empty, Panel, fmtDate, inputCls } from "@/components/ui";
 import { ARCHETYPES, SKILL_LEVELS, type ArchetypeKey, type SkillLevelKey } from "@/modules/team/archetypes";
-import { applyTeamsAction, moveMemberAction, previewTeamsAction } from "../actions";
+import { applyTeamsAction, moveMemberAction, previewTeamsAction, removeParticipantAction } from "../actions";
 
 const CAT: Record<string, string> = { PROGRAMMER: "Yazılımcı", DESIGNER: "Tasarımcı" };
 
 async function Teams({ params }: { params: Promise<{ slug: string }> }) {
   const p = await getPrincipal();
   const e = await eventForManage(p, (await params).slug);
-  const b = await teamBoard(p, e.id);
+  const [b, history, missing, log] = await Promise.all([teamBoard(p, e.id), generationHistory(p, e.id), missingCreativeInputs(p, e.id), eventAuditLog(p, e.id, { prefix: "team.", take: 30 })]);
+  const names = new Map(b.teams.flatMap((x) => x.members.map((m) => [m.userId, m.user.fullName] as const)));
   const avatars = await avatarsFor(b.teams.flatMap((t) => t.members.map((m) => m.userId)));
   const t = e.settings.teams;
   return (
@@ -74,8 +77,33 @@ async function Teams({ params }: { params: Promise<{ slug: string }> }) {
               <input name="reason" required minLength={5} placeholder="Gerekçe" className={`${inputCls} max-w-xs`} aria-label="Gerekçe" />
             </MiniForm>
           </Panel>
+          <Panel title="Üye ayrılması (yetkiler hemen kaldırılır)">
+            <MiniForm action={removeParticipantAction} submit="Etkinlikten ayır" confirm="Üye takımdan ve etkinlikten ayrılsın mı? Takım alanına erişimi kapanır." className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="eventId" value={e.id} />
+              <select name="userId" required className={`${inputCls} w-auto!`} aria-label="Ayrılan üye">{b.teams.flatMap((x) => x.members.map((m) => <option key={m.userId} value={m.userId}>{m.user.fullName} ({x.name})</option>))}</select>
+              <input name="reason" required minLength={5} placeholder="Ayrılma gerekçesi" className={`${inputCls} max-w-xs`} aria-label="Gerekçe" />
+            </MiniForm>
+          </Panel>
         </>
       )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title={`Eksik yaratıcı girdi · ${missing.length}`}>
+          {!missing.length ? <p className="text-muted">Tüm katılımcılar yaratıcı girdilerini tamamladı.</p> : (
+            <ul className="space-y-1 text-sm">{missing.slice(0, 20).map((m) => <li key={m.userId} className="flex justify-between"><span>{names.get(m.userId) ?? "Takımsız katılımcı"}</span><span className="text-muted">{m.count}/{m.expected}</span></li>)}</ul>
+          )}
+        </Panel>
+        <Panel title="Değişiklik geçmişi">
+          <ul className="space-y-2 text-sm">
+            {log.map((l) => {
+              const meta = (l.meta ?? {}) as { reason?: string; userId?: string };
+              return <li key={l.id}><span className="font-semibold">{l.action === "team.move" ? "Üye taşındı" : l.action === "team.member_left" ? "Üye ayrıldı" : l.action === "team.apply" ? "Takımlar uygulandı" : l.action}</span> <span className="text-muted">· {l.actor} · {fmtDate.format(l.createdAt)}{meta.reason ? ` · “${meta.reason}”` : ""}</span></li>;
+            })}
+            {history.map((h) => <li key={h.id}><span className="font-semibold">{h.applied ? "Dağılım uygulandı" : "Ön izleme"}</span> <span className="text-muted">· {fmtDate.format(h.createdAt)}{h.reason ? ` · “${h.reason}”` : ""}</span></li>)}
+            {!log.length && !history.length && <li className="text-muted">Henüz kayıt yok.</li>}
+          </ul>
+        </Panel>
+      </div>
     </div>
   );
 }

@@ -130,3 +130,20 @@ export async function jamOverview(p: Principal | null, eventId: string) {
     submitted: !!t.game?._count.versions, finalized: !!t.game?.finalVersionId, versions: t.game?._count.versions ?? 0,
   }));
 }
+
+/** Destek talepleri (mentor çağrısı): organizatör ve eğitmenler görür; açık olanlar önce. */
+export async function eventTickets(p: Principal | null, eventId: string) {
+  requireAuth(p);
+  if (!can(p, "team.manage", eventId) && !can(p, "training.teach", eventId)) throw new AppError("FORBIDDEN", "Yetkiniz yok.");
+  const rows = await db.supportTicket.findMany({ where: { team: { eventId } }, orderBy: [{ status: "asc" }, { createdAt: "desc" }], take: 100, select: { id: true, body: true, status: true, createdAt: true, assigneeId: true, team: { select: { name: true } } } });
+  const users = await db.user.findMany({ where: { id: { in: rows.map((r) => r.assigneeId).filter((x): x is string => !!x) } }, select: { id: true, fullName: true } });
+  return rows.map((r) => ({ ...r, assignee: users.find((u) => u.id === r.assigneeId)?.fullName ?? null }));
+}
+
+/** Eğitmenin görev aldığı etkinliklerdeki destek talepleri. */
+export async function myTicketQueue(p: Principal | null) {
+  requireAuth(p);
+  const ids = [...new Set(p.roles.filter((r) => r.eventId && (r.role === "INSTRUCTOR" || r.role === "ASSISTANT_INSTRUCTOR")).map((r) => r.eventId as string))];
+  const lists = await Promise.all(ids.map((id) => eventTickets(p, id)));
+  return lists.flat();
+}

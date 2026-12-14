@@ -207,3 +207,11 @@ export async function juryCriteriaFor(p: Principal | null, eventId: string) {
   const cs = await db.juryCriterion.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { name: true, weight: true, minScore: true, maxScore: true } });
   return cs.map((c) => ({ ...c, weight: Number(c.weight) }));
 }
+
+/** Çoklu ödül: etkinliğe yeni ödül kategorisi. */
+export async function addAwardCategory(p: Principal | null, eventId: string, name: string) {
+  authorize(p, "event.manage", eventId);
+  const n = z.string().trim().min(2).max(80).parse(name);
+  const order = await db.awardCategory.count({ where: { eventId } });
+  return db.awardCategory.create({ data: { eventId, name: n, order } });
+}
