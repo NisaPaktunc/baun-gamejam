@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type React from "react";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "./theme-toggle";
 
 /** Panel sayfalarının ortak iskeleti: piksel eyebrow + büyük başlık + sağda eylemler. */
 export function PageShell({ eyebrow, title, actions, children, wide }: { eyebrow?: string; title: string; actions?: ReactNode; children: ReactNode; wide?: boolean }) {
@@ -64,8 +65,10 @@ export function SiteHeader() {
     <header className="relative z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-4 lg:px-8">
       <Link href="/" className="font-pixel text-sm text-lime">BAÜN JAM</Link>
       <nav className="flex gap-2 text-sm">
+        <ThemeToggle className="hidden sm:inline-flex" />
         <Link href="/etkinlikler" className="btn-ghost">Etkinlikler</Link>
         <Link href="/oyunlar" className="btn-ghost hidden sm:inline-flex">Oyunlar</Link>
+        <Link href="/galeri" className="btn-ghost hidden md:inline-flex">Galeri</Link>
         <Link href="/basvuru" className="btn-ghost text-lime">Başvur</Link>
         <Link href="/panel" className="btn-primary py-2">Panel</Link>
       </nav>

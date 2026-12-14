@@ -34,7 +34,7 @@ async function Workspace() {
   return (
     <PageShell wide eyebrow="Takım alanı" title={t.name}>
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="relative overflow-hidden pixel-corners bg-[radial-gradient(circle_at_80%_0%,rgba(196,245,66,0.16),transparent_55%),linear-gradient(135deg,#2a1260,#120c24)] p-6 lg:col-span-7">
+        <section className="dark-island relative overflow-hidden pixel-corners bg-[radial-gradient(circle_at_80%_0%,rgba(196,245,66,0.16),transparent_55%),linear-gradient(135deg,#2a1260,#120c24)] p-6 lg:col-span-7">
           <p className="eyebrow">Jam teması</p>
           <h2 className="mt-1 font-display text-4xl font-bold">{jam?.revealed ? jam.theme : "Gizli"}</h2>
           {jam && !jam.revealed && <p className="text-muted">Tema {fmtDate.format(jam.revealAt)} tarihinde açıklanacak.</p>}

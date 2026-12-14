@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PixelIcon, type IconName } from "./pixel-icon";
+import { ThemeToggle } from "./theme-toggle";
 
 export type NavItem = { href: string; label: string; icon: IconName };
 
@@ -32,7 +33,8 @@ export function NavView({ path, logout, items = BASE_ITEMS }: { path: string; lo
           </Link>
         );
       })}
-      <form action={logout} className="md:mt-auto">
+      <ThemeToggle className="shrink-0 md:mt-auto" />
+      <form action={logout}>
         <button className="pixel-corners flex w-full flex-col items-center gap-1 px-3 py-2 font-pixel text-[0.62rem] uppercase tracking-wider text-muted transition hover:bg-panel-2 hover:text-danger">
           <PixelIcon name="exit" size={20} />Çıkış
         </button>

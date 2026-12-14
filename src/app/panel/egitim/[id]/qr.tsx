@@ -4,7 +4,7 @@ import { qrAction } from "../actions";
 
 /** Süreli QR: süre dolunca otomatik yenilenir; ekrana yansıtılmak üzere büyük gösterilir. */
 export function QrPanel({ sessionId }: { sessionId: string }) {
-  const [qr, setQr] = useState<{ dataUrl?: string; expiresAt?: string; error?: string } | null>(null);
+  const [qr, setQr] = useState<{ dataUrl?: string; url?: string; expiresAt?: string; error?: string } | null>(null);
   const [left, setLeft] = useState(0);
   const [auto, setAuto] = useState(false);
   const [pending, start] = useTransition();
@@ -28,6 +28,12 @@ export function QrPanel({ sessionId }: { sessionId: string }) {
       ) : <div className="pixel-corners flex aspect-square w-full max-w-xs items-center justify-center bg-bg-2 font-pixel text-sm text-muted">QR kapalı</div>}
       {qr?.error && <p role="alert" className="text-sm text-danger">{qr.error}</p>}
       {left > 0 && <p className="font-pixel text-2xl text-lime" aria-live="polite">{left} sn</p>}
+      {qr?.url && left > 0 && (
+        <details className="w-full max-w-xs text-xs text-muted">
+          <summary className="cursor-pointer">Kamerasız test: bağlantıyı kopyala</summary>
+          <input readOnly value={qr.url} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full bg-bg-2 p-2 font-mono text-[0.65rem]" aria-label="Yoklama bağlantısı" />
+        </details>
+      )}
       <div className="flex flex-wrap justify-center gap-2">
         <button onClick={gen} disabled={pending} className="btn-primary">{qr ? "Yeni kod" : "QR yoklamayı başlat"}</button>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-lime" /> Süre bitince yenile</label>

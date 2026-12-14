@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Pixelify_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { themeBootScript } from "@/components/theme-toggle";
 
 const body = Space_Grotesk({ variable: "--font-body", subsets: ["latin", "latin-ext"] });
 // Başlık ve piksel vurgu yazısı; Türkçe karakterler için latin-ext.
@@ -17,7 +18,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="tr"
       className={`${body.variable} ${display.variable} ${pixel.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head>
       <body className="relative min-h-full flex flex-col">{children}</body>
     </html>
   );

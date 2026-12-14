@@ -91,7 +91,7 @@ async function Dashboard() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* JAM geri sayımı: dramatik, geniş */}
-        <section className="relative overflow-hidden pixel-corners bg-[radial-gradient(circle_at_20%_0%,rgba(196,245,66,0.18),transparent_55%),linear-gradient(135deg,#2a1260,#120c24)] p-6 lg:col-span-7">
+        <section className="dark-island relative overflow-hidden pixel-corners bg-[radial-gradient(circle_at_20%_0%,rgba(196,245,66,0.18),transparent_55%),linear-gradient(135deg,#2a1260,#120c24)] p-6 lg:col-span-7">
           <p className="eyebrow">{ev?.phase ? `Aşama: ${PHASE_LABEL[ev.phase]}` : "Game Jam"}</p>
           {ev?.jam ? (
             <>

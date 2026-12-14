@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getPrincipal, requireUserPage } from "@/lib/auth/current";
 import { mySessions } from "@/modules/training/training.service";
 import { myPayouts } from "@/modules/training/payout.service";
+import { myTicketQueue } from "@/modules/jam/jam.service";
+import { TicketList } from "@/components/tickets";
 import { Badge, Empty, PageShell, Panel, Table, fmtDate } from "@/components/ui";
 
 export const metadata = { title: "Eğitimlerim" };
@@ -12,7 +14,7 @@ const tl = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }
 async function Content() {
   await requireUserPage();
   const p = await getPrincipal();
-  const [sessions, payouts] = await Promise.all([mySessions(p), myPayouts(p)]);
+  const [sessions, payouts, tickets] = await Promise.all([mySessions(p), myPayouts(p), myTicketQueue(p)]);
   const now = new Date();
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -29,9 +31,14 @@ async function Content() {
           </Link>
         ))}
       </section>
-      <Panel title="Hakedişlerim (yalnızca sen görürsün)" className="lg:col-span-5">
-        <Table head={["Eğitim", "Saat", "Tutar", "Durum"]} empty="Henüz hakediş yok."
-          rows={payouts.map((x) => [x.session.title, (x.approvedMinutes / 60).toFixed(1), tl.format(Number(x.amount)), <Badge key="s" tone={PS[x.status]?.t}>{PS[x.status]?.l ?? x.status}</Badge>])} />
+      <Panel title={`Mentor çağrıları · ${tickets.filter((t) => t.status !== "RESOLVED").length} açık`} className="lg:col-span-5">
+        <TicketList tickets={tickets} />
+      </Panel>
+      <Panel title="Hakedişlerim (yalnızca sen görürsün)" className="lg:col-span-12">
+        <Table head={["Eğitim", "Onaylı süre", "Saatlik tarife", "Tutar", "Durum", "Düzeltmeler"]} empty="Henüz hakediş yok."
+          rows={payouts.map((x) => [x.session.title, `${x.approvedMinutes} dk`, tl.format(Number(x.rateSnapshot)), tl.format(Number(x.amount)), <Badge key="s" tone={PS[x.status]?.t}>{PS[x.status]?.l ?? x.status}</Badge>,
+            x.adjustments.length ? x.adjustments.map((a) => `${a.oldMinutes}→${a.newMinutes} dk (${a.reason})`).join("; ") : "—"])} />
+        <p className="mt-2 text-xs text-muted">Toplam: {tl.format(payouts.reduce((a, x) => a + Number(x.amount), 0))} · Ödenen: {tl.format(payouts.filter((x) => x.status === "PAID").reduce((a, x) => a + Number(x.amount), 0))}</p>
       </Panel>
     </div>
   );

@@ -115,7 +115,7 @@ export async function sessionRoster(p: Principal | null, sessionId: string) {
   const s = await loadSession(sessionId);
   assertCanRunSession(p, s);
   const [session, participants, records] = await Promise.all([
-    db.trainingSession.findUniqueOrThrow({ where: { id: sessionId }, select: { id: true, title: true, location: true, startsAt: true, plannedMinutes: true, event: { select: { name: true } } } }),
+    db.trainingSession.findUniqueOrThrow({ where: { id: sessionId }, select: { id: true, eventId: true, title: true, location: true, startsAt: true, plannedMinutes: true, event: { select: { name: true } } } }),
     db.roleAssignment.findMany({ where: { eventId: s.eventId, role: "PARTICIPANT" }, select: { user: { select: { id: true, fullName: true } } }, orderBy: { user: { fullName: "asc" } } }),
     db.attendance.findMany({ where: { sessionId }, select: { userId: true, status: true, method: true } }),
   ]);
@@ -127,4 +127,50 @@ export async function sessionRoster(p: Principal | null, sessionId: string) {
 export async function eventStaff(p: Principal | null, eventId: string) {
   authorize(p, "training.manage", eventId);
   return db.roleAssignment.findMany({ where: { eventId, role: { in: ["INSTRUCTOR", "ASSISTANT_INSTRUCTOR"] } }, select: { role: true, user: { select: { id: true, fullName: true } } } });
+}
+
+/**
+ * Katılımcının kamp görünümü: etkinlik programı, materyaller, soru-cevap, kendi yoklama ve değerlendirmesi.
+ * Yalnızca katılımcı olduğu etkinlik; başkasının yoklaması/puanı dönmez, soru soranların yalnızca adı görünür.
+ */
+export async function campView(p: Principal | null, eventId: string) {
+  requireAuth(p);
+  if (!hasRole(p, "PARTICIPANT", eventId)) throw new AppError("FORBIDDEN", "Bu etkinliğin katılımcısı değilsiniz.");
+  const sessions = await db.trainingSession.findMany({
+    where: { eventId }, orderBy: { startsAt: "asc" },
+    select: {
+      id: true, title: true, description: true, location: true, startsAt: true, plannedMinutes: true,
+      staff: { select: { userId: true, role: true } },
+      materials: { orderBy: { createdAt: "asc" }, select: { id: true, title: true, kind: true, url: true } },
+      questions: { orderBy: { createdAt: "asc" }, select: { id: true, body: true, answer: true, askerId: true, answeredAt: true } },
+      attendances: { where: { userId: p.id }, select: { status: true, method: true } },
+      feedbacks: { where: { userId: p.id }, select: { rating: true, comment: true } },
+    },
+  });
+  const ids = [...new Set(sessions.flatMap((s) => [...s.staff.map((x) => x.userId), ...s.questions.map((q) => q.askerId)]))];
+  const names = new Map((await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
+  return sessions.map(({ staff, questions, attendances, feedbacks, ...s }) => ({
+    ...s,
+    staff: staff.map((x) => ({ name: names.get(x.userId) ?? "—", role: x.role })),
+    questions: questions.map((q) => ({ id: q.id, body: q.body, answer: q.answer, mine: q.askerId === p.id, asker: (names.get(q.askerId) ?? "Katılımcı").split(" ")[0] })),
+    myAttendance: attendances[0] ?? null,
+    myFeedback: feedbacks[0] ?? null,
+  }));
+}
+
+/** Eğitmen oturum ekranı: materyaller, sorular ve değerlendirme özeti (isimsiz). */
+export async function sessionInsights(p: Principal | null, sessionId: string) {
+  const s = await loadSession(sessionId);
+  assertCanRunSession(p, s);
+  const [materials, questions, fb] = await Promise.all([
+    db.trainingMaterial.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" }, select: { id: true, title: true, kind: true, url: true } }),
+    db.trainingQuestion.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" }, select: { id: true, body: true, answer: true, askerId: true } }),
+    db.trainingFeedback.findMany({ where: { sessionId }, select: { rating: true, comment: true } }),
+  ]);
+  const names = new Map((await db.user.findMany({ where: { id: { in: questions.map((q) => q.askerId) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName.split(" ")[0]]));
+  return {
+    materials,
+    questions: questions.map((q) => ({ id: q.id, body: q.body, answer: q.answer, asker: names.get(q.askerId) ?? "Katılımcı" })),
+    feedback: { count: fb.length, average: fb.length ? Math.round((fb.reduce((a, f) => a + f.rating, 0) / fb.length) * 10) / 10 : null, comments: fb.map((f) => f.comment).filter((c): c is string => !!c) },
+  };
 }

@@ -15,6 +15,7 @@ export function navItemsFor(p: Principal | null): NavItem[] {
     has("PARTICIPANT") && { href: "/panel/kamp", label: "Kamp", icon: "book" },
     has("PARTICIPANT") && { href: "/panel/takim", label: "Takım", icon: "team" },
     student && { href: "/panel/basvurularim", label: "Başvuru", icon: "scroll" },
+    { href: "/panel/bildirimler", label: "Bildirim", icon: "bell" },
     { href: "/panel/sertifikalar", label: "Belgeler", icon: "star" },
     { href: "/galeri", label: "Galeri", icon: "camera" },
     { href: "/oyunlar", label: "Oyunlar", icon: "bolt" },
