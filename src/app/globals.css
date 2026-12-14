@@ -15,6 +15,31 @@
   --danger: #fb7185;
 }
 
+/* Açık tema: aynı tasarım dili, gündüz paleti. Kontrast WCAG AA hedefiyle seçildi. */
+html[data-theme="light"] {
+  --bg: #f5f2ff;
+  --bg-2: #ebe5ff;
+  --panel: #ffffff;
+  --panel-2: #efe9ff;
+  --line: rgb(91 33 182 / 0.18);
+  --violet: #7c3aed;
+  --lavender: #5b21b6;
+  --lime: #3f6212;
+  --ink: #1a1033;
+  --muted: #554c78;
+  --danger: #be123c;
+  color-scheme: light;
+}
+html[data-theme="light"] body {
+  background: radial-gradient(60rem 40rem at 85% -10%, rgb(124 58 237 / 0.14), transparent 60%), var(--bg);
+}
+/* Koyu "ada": oyun hissi veren vurgu kartları açık temada da koyu kalır, içindeki metin okunur. */
+.dark-island {
+  --bg: #0a0714; --bg-2: #120c24; --panel: #17102e; --panel-2: #1f1640; --line: rgb(167 139 250 / 0.16);
+  --violet: #8b5cf6; --lavender: #c4b5fd; --lime: #c4f542; --ink: #f4f1ff; --muted: #a49cc6; --danger: #fb7185;
+  color: var(--ink);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-bg-2: var(--bg-2);

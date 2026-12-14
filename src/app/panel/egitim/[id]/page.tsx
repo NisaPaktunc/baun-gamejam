@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPrincipal, requireUserPage } from "@/lib/auth/current";
 import { AppError } from "@/lib/errors";
-import { sessionRoster } from "@/modules/training/training.service";
+import { sessionInsights, sessionRoster } from "@/modules/training/training.service";
+import { attendanceHistory } from "@/modules/training/attendance.service";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, PageShell, Panel, fmtDate, inputCls } from "@/components/ui";
-import { markAction } from "../actions";
+import { answerAction, markAction, materialAction, warningsAction } from "../actions";
 import { QrPanel } from "./qr";
 
 const ST: Record<string, { l: string; t: "lime" | "violet" | "muted" | "danger" }> = { PRESENT: { l: "Katıldı", t: "lime" }, LATE: { l: "Geç", t: "violet" }, EXCUSED: { l: "Mazeretli", t: "muted" }, ABSENT: { l: "Gelmedi", t: "danger" } };
@@ -15,6 +16,8 @@ async function Roster({ params }: { params: Promise<{ id: string }> }) {
   await requireUserPage();
   const { id } = await params;
   const r = await sessionRoster(await getPrincipal(), id).catch((e) => { if (e instanceof AppError && ["NOT_FOUND", "FORBIDDEN"].includes(e.code)) notFound(); throw e; });
+  const [ins, hist] = await Promise.all([sessionInsights(await getPrincipal(), id), attendanceHistory(await getPrincipal(), id)]);
+  const changes = hist.flatMap((a) => a.changes.map((c) => ({ ...c, name: a.user.fullName }))).sort((a, b) => +b.createdAt - +a.createdAt);
   const present = r.roster.filter((x) => x.status === "PRESENT" || x.status === "LATE").length;
   return (
     <PageShell wide eyebrow={`${r.session.event.name} · ${fmtDate.format(r.session.startsAt)} · ${r.session.location}`} title={r.session.title}
@@ -37,6 +40,36 @@ async function Roster({ params }: { params: Promise<{ id: string }> }) {
               </li>
             ))}
           </ul>
+        </Panel>
+        <Panel title="Materyaller" className="lg:col-span-6">
+          <ul className="mb-3 space-y-1 text-sm">{ins.materials.map((m) => <li key={m.id}>{m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer" className="hover:text-lime">{m.title} ↗</a> : m.title} <span className="text-muted">· {m.kind}</span></li>)}{!ins.materials.length && <li className="text-muted">Henüz materyal yok.</li>}</ul>
+          <MiniForm action={materialAction} submit="Ekle" className="grid gap-2 sm:grid-cols-2">
+            <input type="hidden" name="sessionId" value={r.session.id} />
+            <input name="title" required minLength={2} placeholder="Başlık" className={inputCls} aria-label="Materyal başlığı" />
+            <select name="kind" className={inputCls} aria-label="Tür"><option value="SLIDES">Sunum</option><option value="LINK">Bağlantı</option><option value="VIDEO">Video</option><option value="SOURCE">Kaynak kod</option><option value="PDF">PDF</option><option value="NOTE">Not</option></select>
+            <input name="url" type="url" required placeholder="https://…" className={`${inputCls} sm:col-span-2`} aria-label="Bağlantı" />
+          </MiniForm>
+        </Panel>
+        <Panel title={`Değerlendirme · ${ins.feedback.count} yanıt${ins.feedback.average ? ` · ort. ${ins.feedback.average}/5` : ""}`} className="lg:col-span-6">
+          {!ins.feedback.comments.length ? <p className="text-sm text-muted">Henüz yorum yok.</p> : <ul className="space-y-1 text-sm">{ins.feedback.comments.map((c, i) => <li key={i} className="pixel-corners bg-bg-2 p-2">“{c}”</li>)}</ul>}
+          <p className="mt-2 text-xs text-muted">Değerlendirmeler isimsiz gösterilir.</p>
+        </Panel>
+        <Panel title={`Soru-cevap · ${ins.questions.filter((q) => !q.answer).length} cevapsız`} className="lg:col-span-7">
+          <ul className="space-y-3">
+            {ins.questions.map((q) => (
+              <li key={q.id} className="pixel-corners bg-bg-2 p-3 text-sm">
+                <p><span className="font-semibold">{q.asker}:</span> {q.body}</p>
+                {q.answer ? <p className="mt-1 text-lime">↳ {q.answer}</p> : (
+                  <MiniForm action={answerAction} submit="Cevapla" ghost className="mt-2 flex gap-2"><input type="hidden" name="questionId" value={q.id} /><input name="answer" required placeholder="Cevabın" className={`${inputCls} py-1.5`} aria-label="Cevap" /></MiniForm>
+                )}
+              </li>
+            ))}
+            {!ins.questions.length && <li className="text-sm text-muted">Soru yok.</li>}
+          </ul>
+        </Panel>
+        <Panel title="Yoklama değişiklik geçmişi" className="lg:col-span-5">
+          <ul className="space-y-1 text-sm">{changes.map((c) => <li key={c.id}>{c.name}: <span className="text-muted">{ST[c.oldStatus]?.l} → {ST[c.newStatus]?.l} · {fmtDate.format(c.createdAt)}{c.reason ? ` · “${c.reason}”` : ""}</span></li>)}{!changes.length && <li className="text-muted">Değişiklik yok.</li>}</ul>
+          <MiniForm action={warningsAction} submit="Eşiğin altındakilere devam uyarısı gönder" ghost className="mt-4 flex"><input type="hidden" name="eventId" value={r.session.eventId} /></MiniForm>
         </Panel>
       </div>
     </PageShell>

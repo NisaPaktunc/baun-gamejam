@@ -130,3 +130,23 @@ export async function payoutReportCsv(p: Principal | null, eventId: string) {
     ["TOPLAM", "", r.total.toFixed(2), ""],
   ]);
 }
+
+/** Hakediş ekranı (organizatör): tarifeler, süre onayı bekleyen oturumlar ve tüm hakedişler düzeltme geçmişiyle. */
+export async function payoutBoard(p: Principal | null, eventId: string) {
+  authorize(p, "payout.manage", eventId);
+  const [rates, sessions, payouts, staff] = await Promise.all([
+    db.feeRate.findMany({ where: { eventId }, orderBy: { validFrom: "desc" } }),
+    db.trainingSession.findMany({ where: { eventId }, orderBy: { startsAt: "asc" }, select: { id: true, title: true, startsAt: true, plannedMinutes: true, actualMinutes: true, approvedAt: true, staff: { select: { role: true, userId: true } } } }),
+    db.payout.findMany({ where: { session: { eventId } }, orderBy: [{ session: { startsAt: "asc" } }, { staffRole: "asc" }], include: { user: { select: { fullName: true } }, session: { select: { title: true } }, adjustments: { orderBy: { createdAt: "asc" } } } }),
+    db.roleAssignment.findMany({ where: { eventId, role: { in: ["INSTRUCTOR", "ASSISTANT_INSTRUCTOR"] } }, select: { user: { select: { id: true, fullName: true } } }, distinct: ["userId"] }),
+  ]);
+  const names = new Map(staff.map((s) => [s.user.id, s.user.fullName]));
+  const titles = new Map(sessions.map((s) => [s.id, s.title]));
+  const staffNames = new Map((await db.user.findMany({ where: { id: { in: sessions.flatMap((x) => x.staff.map((y) => y.userId)) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
+  return {
+    sessions: sessions.map((x) => ({ ...x, staffNames: x.staff.map((y) => staffNames.get(y.userId) ?? "—") })),
+    rates: rates.map((r) => ({ ...r, hourlyRate: Number(r.hourlyRate), userName: r.userId ? names.get(r.userId) ?? "—" : null, sessionTitle: r.sessionId ? titles.get(r.sessionId) ?? "—" : null })),
+    payouts: payouts.map((x) => ({ ...x, amount: Number(x.amount), rateSnapshot: Number(x.rateSnapshot), adjustments: x.adjustments.map((a) => ({ ...a, oldAmount: Number(a.oldAmount), newAmount: Number(a.newAmount) })) })),
+    staff: staff.map((s) => s.user),
+  };
+}

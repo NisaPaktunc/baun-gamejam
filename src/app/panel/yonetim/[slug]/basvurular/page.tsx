@@ -5,7 +5,7 @@ import { eventForManage } from "@/modules/event/event.service";
 import { listApplications, reviewContext } from "@/modules/application/application.service";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, Empty, Panel, STATUS_TR, inputCls } from "@/components/ui";
-import { decideAction, finalizeAction, scoreAction } from "../actions";
+import { githubAction, decideAction, finalizeAction, scoreAction } from "../actions";
 
 type SP = { durum?: string; kategori?: string; q?: string; sirala?: string; sayfa?: string };
 
@@ -64,6 +64,20 @@ async function Applications({ params, searchParams }: { params: Promise<{ slug: 
                     <a href={`/api/files/${a.transcriptFileId}`} className="text-lime hover:underline" target="_blank">Transkripti aç ↗</a>
                     {a.githubUrl && <p><a href={a.githubUrl} className="text-lime hover:underline" target="_blank" rel="noopener noreferrer nofollow">GitHub ↗</a></p>}
                     {a.portfolioUrl && <p><a href={a.portfolioUrl} className="text-lime hover:underline" target="_blank" rel="noopener noreferrer nofollow">Portfolyo ↗</a></p>}
+                    {a.githubUrl && (() => {
+                      const g = a.githubSnapshot as null | { publicRepos: number; followers: number; stars: number; topLanguages: string[]; fetchedAt: string };
+                      return (
+                        <div className="pixel-corners bg-bg-2 p-2 text-xs">
+                          {g ? <p>{g.publicRepos} repo · {g.stars} yıldız · {g.followers} takipçi<br /><span className="text-muted">{g.topLanguages.join(", ") || "dil yok"} · {new Date(g.fetchedAt).toLocaleDateString("tr-TR")}</span></p> : <p className="text-muted">GitHub özeti yok.</p>}
+                          <MiniForm action={githubAction} submit="GitHub'dan çek" ghost className="mt-1 flex flex-col"><input type="hidden" name="applicationId" value={a.id} /></MiniForm>
+                        </div>
+                      );
+                    })()}
+                    {a.skillLevel && <p className="text-muted">Seviye: {a.skillLevel === "BEGINNER" ? "Başlangıç" : a.skillLevel === "INTERMEDIATE" ? "Orta" : "İleri"}{a.flexibleRole ? " · rol esnek" : ""}</p>}
+                    {a.technologies && <p><span className="text-muted">Teknolojiler:</span> {a.technologies}</p>}
+                    {a.experience && <p><span className="text-muted">Deneyim:</span> {a.experience}</p>}
+                    {a.motivation && <p><span className="text-muted">Motivasyon:</span> {a.motivation}</p>}
+                    {a.extra && typeof a.extra === "object" && Object.entries(a.extra as Record<string, string>).map(([k, v]) => <p key={k}><span className="text-muted">{k}:</span> {String(v)}</p>)}
                   </div>
                   {rc.criteria.length > 0 && ["SUBMITTED", "UNDER_REVIEW"].includes(a.status) && (
                     <MiniForm action={scoreAction} submit="Puanı kaydet" className="space-y-2">

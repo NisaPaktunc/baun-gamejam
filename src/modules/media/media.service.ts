@@ -138,3 +138,50 @@ export async function liveWall(eventId: string, since?: Date) {
     orderBy: { createdAt: "desc" }, take: 30, select: { id: true, fileId: true, caption: true, createdAt: true },
   });
 }
+
+/**
+ * Galeri akışı: listPosts görünürlük kurallarını uygular; buna yorumlar (yalnızca ad), beğeni durumu,
+ * etiketler ve moderatör için açık şikâyet sayısı eklenir. E-posta vb. kişisel veri dönmez.
+ */
+export async function mediaFeed(p: Principal | null, input: unknown) {
+  const { items, nextCursor } = await listPosts(p, input);
+  const ids = items.map((i) => i.id);
+  const [comments, mine, reports, events, albums] = await Promise.all([
+    db.mediaComment.findMany({ where: { postId: { in: ids }, status: "VISIBLE" }, orderBy: { createdAt: "asc" }, select: { id: true, postId: true, body: true, authorId: true, createdAt: true } }),
+    p ? db.mediaLike.findMany({ where: { postId: { in: ids }, userId: p.id }, select: { postId: true } }) : [],
+    db.mediaReport.groupBy({ by: ["postId"], where: { postId: { in: ids }, resolvedAt: null }, _count: true }),
+    db.event.findMany({ where: { id: { in: [...new Set(items.map((i) => i.eventId))] } }, select: { id: true, name: true } }),
+    db.mediaPost.findMany({ where: { id: { in: ids } }, select: { id: true, album: { select: { title: true } } } }),
+  ]);
+  const userIds = [...new Set([...comments.map((c) => c.authorId), ...items.map((i) => i.authorId), ...items.flatMap((i) => i.tags.map((t) => t.userId)).filter((x): x is string => !!x)])];
+  const teamIds = [...new Set(items.flatMap((i) => i.tags.map((t) => t.teamId)).filter((x): x is string => !!x))];
+  const [users, teams] = await Promise.all([
+    db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } }),
+    db.team.findMany({ where: { id: { in: teamIds } }, select: { id: true, name: true } }),
+  ]);
+  const first = (id: string) => users.find((u) => u.id === id)?.fullName.split(" ")[0] ?? "Katılımcı";
+  return {
+    nextCursor,
+    items: items.map((i) => ({
+      ...i,
+      event: events.find((e) => e.id === i.eventId)?.name ?? "",
+      album: albums.find((a) => a.id === i.id)?.album?.title ?? null,
+      author: first(i.authorId),
+      mine: i.authorId === p?.id,
+      liked: mine.some((m) => m.postId === i.id),
+      openReports: can(p, "media.moderate", i.eventId) ? reports.find((r) => r.postId === i.id)?._count ?? 0 : 0,
+      tagNames: i.tags.map((t) => (t.userId ? first(t.userId) : teams.find((x) => x.id === t.teamId)?.name)).filter(Boolean) as string[],
+      comments: comments.filter((c) => c.postId === i.id).map((c) => ({ id: c.id, body: c.body, author: first(c.authorId), createdAt: c.createdAt })),
+    })),
+  };
+}
+
+/** Paylaşım formu için: kullanıcının üyesi olduğu etkinlikler, albümler ve etiketlenebilecek takımlar. */
+export async function mediaComposeContext(p: Principal | null) {
+  if (!p) return [];
+  const eventIds = [...new Set(p.roles.filter((r) => r.eventId).map((r) => r.eventId as string))];
+  return db.event.findMany({
+    where: { id: { in: eventIds }, status: "PUBLISHED" }, orderBy: { year: "desc" },
+    select: { id: true, name: true, slug: true, albums: { select: { id: true, title: true } }, teams: { orderBy: { name: "asc" }, select: { id: true, name: true } } },
+  });
+}

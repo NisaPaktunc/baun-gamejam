@@ -10,13 +10,14 @@ function missionFor(phase: string | null, opts: { hasAvatar: boolean; hasTeam: b
   if (!opts.hasAvatar) return { title: "Karakterini yarat", detail: "Platformdaki dijital temsilcini oluştur.", href: "/panel/karakter" };
   switch (phase) {
     case "APPLICATION": return { title: "Başvurunu tamamla", detail: "Son tarihten önce bilgilerini kontrol et.", href: `/etkinlik/${opts.slug}` };
-    case "TRAINING": return { title: "Sonraki eğitime katıl", detail: "Devam oranın sertifika için önemli.", href: "/panel" };
+    case "TRAINING": return { title: "Sonraki eğitime katıl", detail: "Devam oranın sertifika için önemli. Yaratıcı girdilerini de unutma.", href: "/panel/kamp" };
     case "JAM": return opts.submitted
-      ? { title: "Jüriyi bekle", detail: "Oyunun teslim edildi. Devlog yazıp takımını kutla.", href: "/panel" }
+      ? { title: "Jüriyi bekle", detail: "Oyunun teslim edildi. Devlog yazıp takımını kutla.", href: "/panel/takim" }
       : opts.hasTeam
-      ? { title: "Oyununu teslim et", detail: "Takımınla son sürümü zamanında yükle.", href: "/panel" }
-      : { title: "Takımını bul", detail: "Jam başlamadan takım eşleşmeni kontrol et.", href: "/panel" };
+      ? { title: "Oyununu teslim et", detail: "Takımınla son sürümü zamanında yükle.", href: "/panel/takim" }
+      : { title: "Takımını bul", detail: "Takımlar açıklanınca ekibin burada görünecek.", href: "/panel/kamp" };
     case "RESULTS": return { title: "Sonuçları gör", detail: "Jüri ve halk oylaması açıklandı.", href: `/etkinlik/${opts.slug}` };
+    case "BETWEEN": return { title: "Sıradaki aşamaya hazırlan", detail: "Takvimi kontrol et, oyunları keşfet.", href: `/etkinlik/${opts.slug}` };
     default: return { title: "Yeni maceraya katıl", detail: "Açık etkinliklere göz at ve başvur.", href: "/etkinlikler" };
   }
 }
@@ -64,7 +65,7 @@ export async function getParticipantDashboard(p: Principal | null) {
   return {
     ...state,
     event: ev,
-    mission: missionFor(ev?.phase ?? null, { hasAvatar: !!state.avatar, hasTeam: !!ev?.team, submitted: !!ev?.team?.game?.finalVersionId, slug: ev?.slug }),
+    mission: missionFor(ev ? (ev.phase ?? "BETWEEN") : null, { hasAvatar: !!state.avatar, hasTeam: !!ev?.team, submitted: !!ev?.team?.game?.finalVersionId, slug: ev?.slug }),
     announcements: announcements.slice(0, 4),
     certificates,
   };

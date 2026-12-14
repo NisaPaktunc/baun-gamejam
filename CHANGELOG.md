@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 0.11.0 — Demo için eksiksiz ekranlar
+- Organizatör: ayarlar (kontenjan, eşikler, seçim kriterleri, dinamik form alanları, SSS, sponsor), tema sürümleri ön izleme/yayın, bütçe ve lojistik, hakediş onayı, sonuçlar/ödül/oyun yayını/sertifika iptali, medya moderasyonu, denetim kaydı, yıllar arası karşılaştırma.
+- Katılımcı: kamp sayfası (devam, materyal, soru-cevap, geri bildirim, yaratıcı girdiler), galeri ve canlı duvar, profil, bildirimler.
+- Eğitmen: materyal, soru-cevap, uyarı gönderimi, mentor talepleri, kamerasız test için yoklama bağlantısı. Görevli paneli ve rol bazlı menü.
+- Etkinlik sayfası yayındaki temayı (yazı tipi, bölümler, hero) uygular; arşiv görünümü. Açık/koyu tema.
+- Girişten sonra yoklama sayfasına güvenli dönüş. Zengin demo verisi ve [demo rehberi](docs/demo.md).
+
 ## 0.10.0 — Tüm roller için arayüz
 - Katılımcı: başvuru formu (transkript yükleme, dinamik alanlar, süre içinde düzenleme), başvurularım ve davet onayı, takım alanı (görev panosu, devlog, destek, oyun kaydı, sürüm yükleme, jüri sürümü), oyun galerisi, oyun sayfası ve halkın favorisi oyu, sertifikalar, QR yoklama.
 - Organizatör: genel bakış ve CSV dışa aktarma, aşama takvimi, yayın durumu, başvuru puanlama/karar/seçim, takım ön izleme ve gerekçeli değişiklik, eğitim oturumu ve jüri kriterleri, eksik değerlendirme ve sıralama, Jam teması ve süre uzatma, duyurular, belge düzenleme.

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { toCsv } from "@/lib/csv";
-import { authorize, type Principal } from "@/lib/authz";
+import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
+import { AppError } from "@/lib/errors";
 import { parseSettings } from "@/modules/event/event.service";
 
 const count = <T extends string>(rows: { k: T | null; n: number }[]) => Object.fromEntries(rows.map((r) => [r.k ?? "-", r.n]));
@@ -58,9 +59,14 @@ export async function eventDashboard(p: Principal | null, eventId: string) {
 }
 
 /** Yıllar arası karşılaştırma (sistem geneli). */
+/** Yıllar arası karşılaştırma: yönetici tüm etkinlikleri, organizatör yalnızca rapor yetkisi olduğu etkinlikleri görür. */
 export async function yearComparison(p: Principal | null) {
-  authorize(p, "report.view");
+  requireAuth(p);
+  const global = can(p, "report.view");
+  const ids = p.roles.filter((r) => r.eventId && can(p, "report.view", r.eventId)).map((r) => r.eventId as string);
+  if (!global && !ids.length) throw new AppError("FORBIDDEN", "Bu işlem için yetkiniz yok.");
   const events = await db.event.findMany({
+    where: global ? {} : { id: { in: ids } },
     orderBy: { year: "asc" },
     select: { name: true, year: true, _count: { select: { applications: true, teams: true, games: true, trainings: true } }, applications: { where: { status: "ACCEPTED" }, select: { id: true } } },
   });
@@ -82,4 +88,17 @@ export async function dashboardCsv(p: Principal | null, eventId: string) {
   add("Bütçe", d.budget);
   rows.push(["Başvuru", "Tekrar başvuran", d.applications.repeatApplicants]);
   return toCsv(rows);
+}
+
+/** Etkinliğin denetim kaydı (organizatör). Kayıtlarda kişisel veri tutulmaz; yalnızca kimin neyi ne zaman yaptığı. */
+export async function eventAuditLog(p: Principal | null, eventId: string, opts: { prefix?: string; take?: number } = {}) {
+  authorize(p, "event.manage", eventId);
+  const rows = await db.auditLog.findMany({
+    where: { eventId, ...(opts.prefix && { action: { startsWith: opts.prefix } }) },
+    orderBy: { createdAt: "desc" }, take: Math.min(opts.take ?? 100, 300),
+    select: { id: true, actorId: true, action: true, entity: true, createdAt: true, meta: true },
+  });
+  const actors = await db.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId).filter((x): x is string => !!x))] } }, select: { id: true, fullName: true } });
+  const name = new Map(actors.map((a) => [a.id, a.fullName]));
+  return rows.map((r) => ({ ...r, actor: r.actorId ? name.get(r.actorId) ?? "—" : "Sistem" }));
 }

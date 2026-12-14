@@ -53,3 +53,18 @@ export const sponsorSchema = z.object({
   logoFileId: id.optional(),
 });
 export const deleteChildSchema = z.object({ eventId: id, id });
+
+export const selectionCriteriaSchema = z.object({
+  eventId: id,
+  criteria: z.array(z.object({ name: z.string().trim().min(2).max(80), weight: z.number().positive().max(100), maxScore: z.number().int().min(1).max(100) })).min(1).max(8)
+    .refine((cs) => new Set(cs.map((c) => c.name.toLocaleLowerCase("tr"))).size === cs.length, "Kriter adları benzersiz olmalı"),
+});
+
+export const formFieldSchema = z.object({
+  eventId: id,
+  key: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_]{1,39}$/, "Anahtar küçük harf, rakam ve alt çizgi olmalı"),
+  label: z.string().trim().min(2).max(120),
+  type: z.enum(["TEXT", "TEXTAREA", "NUMBER", "URL", "SELECT"]),
+  required: z.boolean().default(false),
+  options: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+}).refine((f) => f.type !== "SELECT" || (f.options?.length ?? 0) >= 2, { message: "Seçim alanı için en az iki seçenek girin", path: ["options"] });

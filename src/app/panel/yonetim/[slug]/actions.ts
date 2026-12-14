@@ -5,9 +5,9 @@ import { AppError } from "@/lib/errors";
 import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal } from "@/lib/auth/current";
 import { setPhases, setStatus } from "@/modules/event/event.service";
-import { decide, finalizeSelection, scoreApplication } from "@/modules/application/application.service";
-import { applyGeneration, moveMember, previewTeams } from "@/modules/team/team.service";
-import { extendJam, setJamTheme } from "@/modules/jam/jam.service";
+import { decide, finalizeSelection, refreshGithub, scoreApplication } from "@/modules/application/application.service";
+import { applyGeneration, moveMember, previewTeams, removeParticipant } from "@/modules/team/team.service";
+import { extendJam, setJamTheme, updateTicket } from "@/modules/jam/jam.service";
 import { createAnnouncement } from "@/modules/announce/announce.service";
 import { issueCertificates } from "@/modules/certificate/certificate.service";
 import { createSession } from "@/modules/training/training.service";
@@ -105,4 +105,18 @@ export async function juryCriteriaAction(_: ActionState, fd: FormData) {
     await setJuryCriteria(await getPrincipal(), { eventId: s(fd, "eventId"), criteria });
   });
   refresh(); return r;
+}
+export async function removeParticipantAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await removeParticipant(await getPrincipal(), { eventId: s(fd, "eventId"), userId: s(fd, "userId"), reason: s(fd, "reason") }); });
+  refresh(); return r;
+}
+export async function ticketAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await updateTicket(await getPrincipal(), id.parse(s(fd, "ticketId")), z.enum(["IN_PROGRESS", "RESOLVED"]).parse(s(fd, "status"))); });
+  revalidatePath("/panel", "layout"); return r;
+}
+export async function githubAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let found = true;
+  const r = await runAction(async () => { found = !!(await refreshGithub(await getPrincipal(), id.parse(s(fd, "applicationId")))); });
+  refresh();
+  return r?.ok ? { ok: true, fieldErrors: { info: found ? "GitHub özeti güncellendi." : "GitHub'a ulaşılamadı; başvuru etkilenmedi, sonra tekrar deneyin." } } : r;
 }

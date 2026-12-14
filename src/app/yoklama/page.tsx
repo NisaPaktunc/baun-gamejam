@@ -1,16 +1,21 @@
 import { Suspense } from "react";
-import { requireUserPage } from "@/lib/auth/current";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser, requireUserPage } from "@/lib/auth/current";
 import { CheckIn } from "./form";
 
 export const metadata = { title: "Yoklama" };
 
 async function View({ searchParams }: { searchParams: Promise<{ kod?: string }> }) {
-  const [user, { kod }] = await Promise.all([requireUserPage(), searchParams]);
+  const { kod } = await searchParams;
+  if (!(await getCurrentUser())) redirect(`/giris?sonra=${encodeURIComponent(kod ? `/yoklama?kod=${kod.slice(0, 100)}` : "/yoklama")}`);
+  const user = await requireUserPage();
   return (
     <main className="relative z-10 mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 p-6">
       <p className="eyebrow text-center">QR yoklama</p>
       <h1 className="text-center font-display text-3xl font-bold">Selam {user.fullName.split(" ")[0]}!</h1>
-      {kod ? <CheckIn code={kod.slice(0, 100)} /> : <p className="text-center text-danger">Kod bulunamadı. QR kodu yeniden okut.</p>}
+      {kod ? <CheckIn code={kod.slice(0, 100)} /> : <p className="text-center text-muted">Eğitmenin ekrandaki QR kodunu telefon kameranla okut; bu sayfa açılır ve yoklaman kaydedilir. Kod süreli ve tek kişiliktir.</p>}
+      <Link href="/panel/kamp" className="btn-ghost justify-center">Kamp sayfama dön</Link>
     </main>
   );
 }

@@ -110,3 +110,15 @@ export async function logistics(p: Principal | null, eventId: string) {
   ]);
   return { inventory, meals, tasks };
 }
+
+/** Bütçe ekranı: kayıt listesi ve seçim listeleri (sponsor, takım, organizatör). */
+export async function budgetBoard(p: Principal | null, eventId: string) {
+  authorize(p, "budget.manage", eventId);
+  const [entries, sponsors, teams, organizers] = await Promise.all([
+    db.budgetEntry.findMany({ where: { eventId }, orderBy: { date: "desc" }, include: { sponsor: { select: { name: true } } } }),
+    db.sponsor.findMany({ where: { eventId }, select: { id: true, name: true } }),
+    db.team.findMany({ where: { eventId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.roleAssignment.findMany({ where: { eventId, role: "ORGANIZER" }, select: { user: { select: { id: true, fullName: true } } } }),
+  ]);
+  return { entries: entries.map((e) => ({ ...e, amount: Number(e.amount) })), sponsors, teams, organizers: organizers.map((o) => o.user) };
+}

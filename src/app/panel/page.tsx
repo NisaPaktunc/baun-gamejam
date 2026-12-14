@@ -6,6 +6,7 @@ import { fallbackAvatar } from "@/modules/avatar/avatar.service";
 import { PixelAvatar } from "@/components/pixel-avatar";
 import { PixelIcon } from "@/components/pixel-icon";
 import { JamClock } from "@/components/jam-clock";
+import { StaffDashboard } from "./staff-dashboard";
 
 export const metadata = { title: "Üs" };
 
@@ -18,8 +19,10 @@ const dt = new Intl.DateTimeFormat("tr-TR", { weekday: "short", day: "numeric", 
 async function Dashboard() {
   const user = await requireUserPage();
   const principal = await getPrincipal();
-  const d = await getParticipantDashboard(principal);
   const has = (...r: string[]) => !!principal?.roles.some((x) => r.includes(x.role));
+  // Görevli (katılımcı/başvuru sahibi olmayan) kullanıcılar kendi rol paneline iner.
+  if (!has("PARTICIPANT", "APPLICANT") && has("SYSTEM_ADMIN", "ORGANIZER", "INSTRUCTOR", "ASSISTANT_INSTRUCTOR", "JURY")) return <StaffDashboard name={user.fullName} />;
+  const d = await getParticipantDashboard(principal);
   const staff = [
     has("SYSTEM_ADMIN", "ORGANIZER") && { href: "/panel/yonetim", label: "Etkinlik yönetimi" },
     has("INSTRUCTOR", "ASSISTANT_INSTRUCTOR") && { href: "/panel/egitim", label: "Eğitimlerim" },
@@ -88,7 +91,7 @@ async function Dashboard() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* JAM geri sayımı: dramatik, geniş */}
-        <section className="relative overflow-hidden pixel-corners bg-[radial-gradient(circle_at_20%_0%,rgba(196,245,66,0.18),transparent_55%),linear-gradient(135deg,#2a1260,#120c24)] p-6 lg:col-span-7">
+        <section className="dark-island relative overflow-hidden pixel-corners bg-[radial-gradient(circle_at_20%_0%,rgba(196,245,66,0.18),transparent_55%),linear-gradient(135deg,#2a1260,#120c24)] p-6 lg:col-span-7">
           <p className="eyebrow">{ev?.phase ? `Aşama: ${PHASE_LABEL[ev.phase]}` : "Game Jam"}</p>
           {ev?.jam ? (
             <>
@@ -103,7 +106,9 @@ async function Dashboard() {
         {/* Eğitim ilerlemesi */}
         <section className="surface p-6 lg:col-span-5">
           <p className="eyebrow">Eğitim ilerlemesi</p>
-          {att ? (
+          {att && att.total === 0 ? (
+            <p className="mt-3 text-muted">Henüz başlamış bir eğitim yok. İlk oturumdan sonra devam oranın burada görünecek.</p>
+          ) : att ? (
             <>
               <div className="mt-3 flex items-end gap-3">
                 <span className="font-display text-6xl font-bold leading-none">{Math.round(att.rate)}<span className="text-2xl text-muted">%</span></span>

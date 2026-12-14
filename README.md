@@ -6,7 +6,7 @@ Balıkesir Üniversitesi kamp ve Game Jam etkinliklerinin **başvurudan arşive*
 |---|---|
 | Canlı uygulama | _(deploy sonrası eklenecek)_ |
 | Teknoloji | Next.js 16 (App Router) · TypeScript (strict) · PostgreSQL 16 · Prisma 7 · Zod · Tailwind · Vitest |
-| Dokümanlar | [Mimari](docs/architecture.md) · [ER diyagramı](docs/er-diagram.md) · [Yetki matrisi](docs/authorization-matrix.md) · [API](docs/api.md) · [Tehdit analizi](docs/threat-model.md) · [Kabul testleri](docs/acceptance-tests.md) · [Test raporu](docs/test-report.md) · [Yedekleme](docs/backup.md) · [Sınırlılıklar](docs/limitations.md) |
+| Dokümanlar | [Mimari](docs/architecture.md) · [ER diyagramı](docs/er-diagram.md) · [Yetki matrisi](docs/authorization-matrix.md) · [API](docs/api.md) · [Tehdit analizi](docs/threat-model.md) · [Kabul testleri](docs/acceptance-tests.md) · [Test raporu](docs/test-report.md) · [Yedekleme](docs/backup.md) · [Sınırlılıklar](docs/limitations.md) · **[Demo rehberi](docs/demo.md)** |
 
 ## Özellikler (Gereksinim 01–20)
 
@@ -16,9 +16,9 @@ Kullanıcı/rol/etkinlik yetkisi · sürümlü etkinlik teması · BAÜN e-posta
 | Rol | Adres | İçerik |
 |---|---|---|
 | Ziyaretçi | `/`, `/etkinlikler`, `/etkinlik/[slug]`, `/oyunlar`, `/oyun/[slug]`, `/belge-dogrula/[seri]` | Tanıtım, takvim, galeri, HTML5 oynatma, belge doğrulama |
-| Katılımcı | `/panel`, `/panel/karakter`, `/panel/takim`, `/panel/basvurularim`, `/panel/sertifikalar`, `/yoklama` | Oyun evreni paneli, piksel avatar, takım alanı ve teslim, başvuru/davet, belgeler, QR yoklama |
-| Organizatör | `/panel/yonetim/[slug]/…` | Genel bakış ve CSV, aşamalar, başvuru puanlama/seçim, takım oluşturma, eğitim ve jüri kriterleri, Jam izleme, duyurular, belgeler |
-| Eğitmen | `/panel/egitim`, `/panel/egitim/[id]` | Oturumlar, süreli QR ve manuel yoklama, hakediş |
+| Katılımcı | `/panel`, `/panel/karakter`, `/panel/kamp`, `/panel/takim`, `/panel/basvurularim`, `/panel/sertifikalar`, `/panel/bildirimler`, `/panel/profil`, `/galeri`, `/yoklama` | Oyun evreni paneli, piksel avatar, devam/materyal/soru-cevap/yaratıcı girdiler, takım alanı ve teslim, başvuru/davet, belgeler, galeri, QR yoklama |
+| Organizatör | `/panel/yonetim/[slug]/…` | Genel bakış ve CSV, aşamalar, başvuru puanlama/seçim, takımlar, eğitim ve jüri kriterleri, Jam ve destek talepleri, duyurular, sonuçlar/ödül/yayın/sertifika, medya moderasyonu, bütçe ve lojistik, hakediş, ayarlar ve tema sürümleri, denetim kaydı |
+| Eğitmen | `/panel/egitim`, `/panel/egitim/[id]` | Oturumlar, süreli QR ve manuel yoklama, materyal, soru-cevap, geri bildirim, mentor talepleri, hakediş |
 | Jüri | `/panel/juri` | Kriterli değerlendirme, taslak ve kilitli gönderim |
 | Yönetici | `/panel/kullanicilar`, `/panel/yonetim` | Kullanıcı/rol yönetimi, yeni etkinlik |
 
@@ -30,7 +30,7 @@ Gereksinimler: Node.js 22+, PostgreSQL 16.
 cp .env.example .env            # DATABASE_URL, APP_URL, SESSION_SECRET (≥32 karakter) doldurun
 npm install                     # postinstall: prisma generate
 npx prisma migrate deploy       # şema + kısıtlar
-SEED_DEMO_PASSWORD="EnAz10Karakter1" npm run db:seed   # 3 örnek etkinlik + demo hesaplar
+SEED_DEMO_PASSWORD="Demo12345!" npm run db:seed   # 3 örnek etkinlik + demo hesaplar
 npm run dev                     # http://localhost:3000
 ```
 

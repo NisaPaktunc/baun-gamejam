@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getPrincipal, requireUserPage } from "@/lib/auth/current";
 import { managedEvents } from "@/modules/event/event.service";
+import { yearComparison } from "@/modules/report/report.service";
 import { Badge, Empty, PageShell, Panel, inputCls } from "@/components/ui";
 import { can } from "@/lib/authz";
 import { MiniForm } from "@/components/mini-form";
@@ -14,9 +15,27 @@ async function List() {
   await requireUserPage();
   const p = await getPrincipal();
   const events = await managedEvents(p);
+  const years = events.length ? await yearComparison(p) : [];
+  const max = Math.max(1, ...years.map((y) => y.applications));
   const creator = can(p, "event.create");
   return (
     <div className="space-y-6">
+    {years.length > 1 && (
+      <Panel title="Yıllar arası karşılaştırma">
+        <ul className="space-y-3" aria-label="Yıllara göre başvuru, kabul, takım ve oyun sayıları">
+          {years.map((y) => (
+            <li key={y.year} className="grid grid-cols-[4rem_1fr] items-center gap-3 text-sm">
+              <span className="font-pixel text-lg">{y.year}</span>
+              <div>
+                <div className="flex h-4 gap-0.5"><span className="bg-violet" style={{ width: `${(y.applications / max) * 100}%` }} title={`${y.applications} başvuru`} /><span className="bg-lime" style={{ width: `${(y.accepted / max) * 100}%` }} title={`${y.accepted} kabul`} /></div>
+                <p className="mt-1 text-xs text-muted">{y.applications} başvuru · {y.accepted} kabul · {y.trainings} eğitim · {y.teams} takım · {y.games} oyun</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 flex gap-4 text-xs text-muted"><span><span className="mr-1 inline-block h-2 w-3 bg-violet" />başvuru</span><span><span className="mr-1 inline-block h-2 w-3 bg-lime" />kabul</span></p>
+      </Panel>
+    )}
     {creator && (
       <Panel title="Yeni etkinlik">
         <MiniForm action={createEventAction} submit="Etkinliği oluştur (taslak)" className="grid gap-3 md:grid-cols-2">

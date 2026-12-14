@@ -130,3 +130,12 @@ export async function renderPdf(d: { title: string; name: string; body: string; 
   return Buffer.from(await doc.save());
 }
 
+
+/** Organizatör belge listesi: kişi adı, tür, seri ve iptal durumu. */
+export async function eventCertificates(p: Principal | null, eventId: string) {
+  authorize(p, "event.manage", eventId);
+  return db.certificate.findMany({
+    where: { eventId }, orderBy: [{ type: "asc" }, { issuedAt: "desc" }],
+    select: { id: true, type: true, serial: true, detail: true, issuedAt: true, revokedAt: true, revokeReason: true, user: { select: { fullName: true } } },
+  });
+}
