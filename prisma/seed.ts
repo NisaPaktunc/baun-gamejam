@@ -9,6 +9,31 @@ import { PrismaClient, type Category, type Role } from "../src/generated/prisma/
 import { hashPassword } from "../src/lib/password";
 import { defaultEventSettings } from "../src/modules/event/settings.schema";
 import { newSerial } from "../src/modules/certificate/certificate.service";
+import { storeValidatedFile } from "../src/modules/files/files.service";
+import { deflateSync, crc32 } from "node:zlib";
+
+/** Sentetik galeri görseli: küçük piksel-art PNG (dış dosya gerekmez). */
+function pixelPng(seed: number, w = 96, h = 72) {
+  const pal = [[124, 58, 237], [196, 245, 66], [14, 165, 233], [244, 63, 94], [250, 204, 21], [16, 185, 129], [23, 16, 46]];
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 3 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const cell = ((Math.floor(x / 8) * 7 + Math.floor(y / 8) * 13 + seed * 5) ^ (seed * 3)) % 11;
+      const sky = y < h * 0.55;
+      const c = sky ? (cell < 2 ? pal[(seed + 1) % 6] : [20 + seed * 9, 12, 46 + seed * 6]) : pal[(cell + seed) % 6];
+      raw.set(c, y * (w * 3 + 1) + 1 + x * 3);
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 const PW = process.env.SEED_DEMO_PASSWORD;
@@ -36,6 +61,8 @@ async function main() {
   await db.event.deleteMany({ where: { id: { in: ids } } });
   await db.fileObject.deleteMany({ where: { owner: { email: { startsWith: "demo-" } } } });
   await db.user.deleteMany({ where: { email: { startsWith: "demo-" } } });
+  // Demo sıfırlanınca giriş hız sınırı sayaçları da sıfırlanır (aynı makineden tekrarlı demo/test girişleri için).
+  await db.rateLimitBucket.deleteMany({ where: { key: { startsWith: "login:" } } });
 
   const hash = await hashPassword(PW!);
   const user = (email: string, fullName: string) => db.user.create({ data: { email, fullName, passwordHash: hash, emailVerifiedAt: new Date() } });
@@ -96,6 +123,10 @@ async function main() {
     phases: { create: [{ type: "APPLICATION", startsAt: at(-5), endsAt: at(20) }, { type: "TRAINING", startsAt: at(30), endsAt: at(37) }, { type: "JAM", startsAt: at(40), endsAt: at(42) }, { type: "RESULTS", startsAt: at(43), endsAt: at(60) }] } } });
   await roles(e1.id, [[org.id, "ORGANIZER"]]);
   for (let i = 12; i < 20; i++) await apply(e1.id, i, "SUBMITTED");
+  // Demo başvuru sahibinin kendi başvurusu (durum takibi ve süre içinde güncelleme gösterimi)
+  await db.application.create({ data: { eventId: e1.id, userId: applicant.id, studentNo: "202299001", fullName: applicant.fullName, phone: "05550009900", email: applicant.email, departmentId: depts[0], grade: 2, gpa: "3.05", category: "PROGRAMMER", transcriptFileId: transcript.id, skillLevel: "INTERMEDIATE", primaryArchetype: "techie", secondaryArchetype: "creator", teamFitConsentAt: new Date(), motivation: "İlk oyunumu bir ekiple bitirmek istiyorum.", extra: { favori_tur: "Bulmaca" } } });
+  // Etkinliğe özel ek başvuru alanı (dinamik form)
+  await db.applicationFormField.create({ data: { eventId: e1.id, key: "favori_tur", label: "En sevdiğin oyun türü", type: "SELECT", required: false, options: ["Platform", "Bulmaca", "Aksiyon", "Hikâye"], order: 0 } });
 
   // ── 2) Eğitim ve yarışma aşamasındaki etkinlik
   const e2 = await db.event.create({ data: { ...base(SLUGS[1], "BAÜN Game Jam 2026", 2026, "#0ea5e9"), status: "PUBLISHED",
@@ -116,7 +147,7 @@ async function main() {
       { sessionId: s.id, userId: inst.id, staffRole: "INSTRUCTOR", approvedMinutes: 110, rateSnapshot: 1200, amount: 2200, status: k < 2 ? "PAID" : "APPROVED", paidAt: k < 2 ? new Date() : null },
       { sessionId: s.id, userId: asst.id, staffRole: "ASSISTANT", approvedMinutes: 110, rateSnapshot: 500, amount: "916.67" },
     ] });
-    await db.attendance.createMany({ data: students.slice(0, 12).map((st, j) => ({ sessionId: s.id, userId: st.id, status: (j + k) % 7 === 0 ? "ABSENT" : (j + k) % 5 === 0 ? "LATE" : "PRESENT", method: "QR" })) });
+    await db.attendance.createMany({ data: students.slice(0, 12).map((st, j) => ({ sessionId: s.id, userId: st.id, status: (j + k) % 7 === 0 ? "ABSENT" : (j + k) % 5 === 0 ? "LATE" : "PRESENT", method: (j + k) % 7 === 0 ? "MANUAL" : "QR" })) });
   }
   for (const [j, st] of students.slice(0, 12).entries())
     await db.creativeInput.createMany({ data: [
@@ -133,9 +164,11 @@ async function main() {
       tasks: { create: [{ title: "Temel oynanış", status: "DONE" }, { title: "Ana menü", status: "IN_PROGRESS" }, { title: "Ses efektleri", status: "TODO" }] },
       devlogs: { create: { authorId: students[t * 3].id, body: "İlk prototip hazır, çarpışma sistemini kurduk." } } } });
     if (t < 3) {
-      const g = await db.game.create({ data: { eventId: e2.id, teamId: team.id, slug: `ornek-oyun-2026-${t}`, title: `Yankı ${t + 1}`, description: "Sesin yankısıyla yol bulunan bir bulmaca-platform oyunu.", genre: "Bulmaca", engine: "Godot", downloadUrl: "https://example.com/oyun.zip" } });
-      const v = await db.gameVersion.create({ data: { gameId: g.id, version: 1, submittedById: students[t * 3].id, notes: "İlk teslim" } });
-      if (t === 0) await db.game.update({ where: { id: g.id }, data: { finalVersionId: v.id } });
+      const titles26 = ["Yankı Labirenti", "Son Ses", "Eko Kule"];
+      // İlk iki oyun onaylı ve yayında (halk oylaması açık); üçüncüsü yayın onayı bekliyor.
+      const g = await db.game.create({ data: { eventId: e2.id, teamId: team.id, slug: `ornek-oyun-2026-${t}`, title: titles26[t], description: "Sesin yankısıyla yol bulunan bir bulmaca-platform oyunu.", genre: ["Bulmaca", "Platform", "Strateji"][t], engine: ["Godot", "Unity", "Godot"][t], repoUrl: `https://github.com/ornek/${t}`, downloadUrl: "https://example.com/oyun.zip", isPublished: t < 2, publishedAt: t < 2 ? at(-1, 20) : null } });
+      const v = await db.gameVersion.create({ data: { gameId: g.id, version: 1, submittedById: students[t * 3].id, notes: "İlk teslim", submittedAt: at(-1, 15 + t) } });
+      await db.game.update({ where: { id: g.id }, data: { finalVersionId: v.id } });
     }
   }
   await db.supportTicket.create({ data: { teamId: (await db.team.findFirstOrThrow({ where: { eventId: e2.id } })).id, openerId: students[0].id, body: "Dışa aktarma ayarlarında sorun yaşıyoruz." } });
@@ -143,6 +176,42 @@ async function main() {
   await db.inventoryItem.createMany({ data: [{ eventId: e2.id, name: "Dizüstü bilgisayar", quantity: 12, location: "Lab 2" }, { eventId: e2.id, name: "Çizim tableti", quantity: 4 }] });
   await db.mealPlan.create({ data: { eventId: e2.id, date: at(0, 12), meal: "Öğle yemeği", headcount: 20 } });
   await db.organizerTask.create({ data: { eventId: e2.id, title: "Jüri sunum programını hazırla", assigneeId: org.id, dueAt: at(2) } });
+  // ── Demo için canlı veriler: bugün başlayan (süresi onaylanmamış) oturum, soru-cevap, değerlendirme
+  const today = await db.trainingSession.create({ data: { eventId: e2.id, title: "Jam mentor oturumu: oyun hissi", location: "Lab 2", startsAt: new Date(now - 5 * 60_000), plannedMinutes: 90,
+    description: "Takımlarla birebir geri bildirim. QR yoklamayla katılım alınır.",
+    staff: { create: [{ userId: inst.id, role: "INSTRUCTOR" }, { userId: asst.id, role: "ASSISTANT" }] },
+    materials: { create: { uploaderId: inst.id, title: "Game feel kontrol listesi", kind: "LINK", url: "https://example.com/game-feel" } } } });
+  const firstSession = await db.trainingSession.findFirstOrThrow({ where: { eventId: e2.id }, orderBy: { startsAt: "asc" } });
+  await db.trainingQuestion.createMany({ data: [
+    { sessionId: firstSession.id, askerId: students[1].id, body: "Prototipte önce mekanik mi, görsel mi?", answer: "Önce mekanik: gri kutularla eğlenceliyse doğru yoldasınız.", answeredById: inst.id, answeredAt: at(-9) },
+    { sessionId: today.id, askerId: students[0].id, body: "Zıplama hissini nasıl daha tok yapabiliriz?" },
+  ] });
+  await db.trainingFeedback.createMany({ data: students.slice(0, 6).map((st, j) => ({ sessionId: firstSession.id, userId: st.id, rating: 4 + (j % 2), comment: j === 0 ? "Örnekler çok iyiydi." : null })) });
+  await db.feeRate.create({ data: { eventId: e2.id, staffRole: "INSTRUCTOR", hourlyRate: 1300, sessionId: today.id } });
+  await db.payout.updateMany({ where: { session: { eventId: e2.id }, userId: asst.id }, data: { status: "PENDING" } });
+
+  // Galeri: herkese açık, etkinliğe özel ve şikâyet edilmiş paylaşımlar (sentetik görseller)
+  const album = await db.album.create({ data: { eventId: e2.id, title: "Jam 1. gün" } });
+  const captions = ["Tema açıklandı: Yankı!", "Piksel Korsanları ilk prototipte", "Gece yarısı pizza molası", "Kayıt odasında ses efektleri", "Jüri sunumu provası", "Kod ve Kalem beyin fırtınası", "Takım ruhu", "Ekipman masası"];
+  const posts: { id: string }[] = [];
+  for (const [k, caption] of captions.entries()) {
+    const author = students[(k * 2) % 12];
+    const stored = await storeValidatedFile("media", { name: `jam-${k + 1}.png`, data: pixelPng(k) });
+    const f = await db.fileObject.create({ data: stored.record(author.id) });
+    posts.push(await db.mediaPost.create({ data: { eventId: e2.id, authorId: author.id, fileId: f.id, caption, visibility: k === 6 ? "EVENT" : "PUBLIC", albumId: k < 4 ? album.id : null, createdAt: new Date(now - (8 - k) * 3_600_000) } }));
+  }
+  await db.mediaLike.createMany({ data: students.slice(0, 7).map((st, j) => ({ postId: posts[j % 3].id, userId: st.id })) });
+  await db.mediaComment.createMany({ data: [{ postId: posts[0].id, authorId: students[4].id, body: "Tema harika!" }, { postId: posts[1].id, authorId: students[2].id, body: "Çarpışmalar artık çalışıyor 🎉" }] });
+  await db.mediaReport.createMany({ data: [{ postId: posts[7].id, reporterId: students[3].id, reason: "Kişisel bilgi görünüyor olabilir" }, { postId: posts[7].id, reporterId: students[5].id, reason: "Uygunsuz" }] });
+
+  // Bildirim kutusu
+  await db.notification.createMany({ data: [
+    { userId: students[0].id, type: "team.assigned", title: "Takımın hazır", body: "Piksel Korsanları takımına katıldın.", link: "/panel/takim", createdAt: at(-1, 8) },
+    { userId: students[0].id, type: "attendance.warning", title: "Devam hatırlatması", body: "Bugünkü mentor oturumunda QR yoklamayı unutma.", link: "/panel/kamp" },
+  ] });
+  // Yeni tema sürümü (henüz yayında değil): ön izleme ve yayına alma gösterimi
+  await db.eventTheme.create({ data: { eventId: e2.id, version: 2, isActive: false, primaryColor: "#f43f5e", secondaryColor: "#facc15", fontFamily: "Merriweather", layout: { sections: ["hero", "countdown", "about", "schedule", "instructors", "sponsors", "games", "gallery", "faq"], heroStyle: "split" } } });
+
   await db.announcement.create({ data: { eventId: e2.id, title: "Jam teması açıklandı!", body: "Bu yılın teması: Yankı. Başarılar!", audience: ["PARTICIPANT"], publishAt: at(-1, 9), deliveredAt: at(-1, 9), createdById: org.id } });
 
   // ── 3) Tamamlanmış ve arşivlenmiş etkinlik
