@@ -4,23 +4,23 @@ Balıkesir Üniversitesi kamp ve Game Jam etkinliklerinin **başvurudan arşive*
 
 | | |
 |---|---|
-| Canlı uygulama | _(deploy sonrası eklenecek)_ |
+| Canlı uygulama | https://baun-gamejam.vercel.app |
 | Teknoloji | Next.js 16 (App Router) · TypeScript (strict) · PostgreSQL 16 · Prisma 7 · Zod · Tailwind · Vitest |
-| Dokümanlar | [Mimari](docs/architecture.md) · [ER diyagramı](docs/er-diagram.md) · [Yetki matrisi](docs/authorization-matrix.md) · [API](docs/api.md) · [Tehdit analizi](docs/threat-model.md) · [Kabul testleri](docs/acceptance-tests.md) · [Test raporu](docs/test-report.md) · [Yedekleme](docs/backup.md) · [Sınırlılıklar](docs/limitations.md) · **[Demo rehberi](docs/demo.md)** |
+| Dokümanlar | [Mimari](docs/architecture.md) · [ER diyagramı](docs/er-diagram.md) · [Yetki matrisi](docs/authorization-matrix.md) · [API](docs/api.md) · [Tehdit analizi](docs/threat-model.md) · [Kabul testleri](docs/acceptance-tests.md) · [Test raporu](docs/test-report.md) · [Performans](docs/performance.md) · [Yedekleme](docs/backup.md) · [Sınırlılıklar](docs/limitations.md) · **[Demo rehberi](docs/demo.md)** |
 
 ## Özellikler (Gereksinim 01–20)
 
-Kullanıcı/rol/etkinlik yetkisi · sürümlü etkinlik teması · BAÜN e-postasıyla başvuru ve transkript · ağırlıklı puanlama, öncelikler, asil/yedek · kontenjan kilitli kabul, süreli davet, yedekten otomatik çağrı · eğitim planlama, materyal, soru-cevap · tarife bazlı hakediş, onay, düzeltme kaydı · manuel ve süreli QR yoklama · yaratıcı girdiler · dengeli takım oluşturma · zamanlı tema açıklama, görev, devlog, destek · sürümlü oyun teslimi, HTML5 izole oynatma · jüri, ödül, halkın favorisi · duyuru ve hatırlatmalar · medya ve moderasyon · QR doğrulamalı PDF sertifika · bütçe ve lojistik · arşiv · raporlar (CSV). Tüm kurallar `Event.settings` ve ilgili tablolardan yönetilir; kodda sabit değildir.
+Kullanıcı/rol/etkinlik yetkisi · sürümlü etkinlik teması · BAÜN e-postasıyla başvuru ve transkript · ağırlıklı puanlama, öncelikler, asil/yedek · kontenjan kilitli kabul, süreli davet, yedekten otomatik çağrı · eğitim planlama, materyal, soru-cevap · tarife bazlı hakediş, onay, düzeltme kaydı · manuel ve süreli QR yoklama · yaratıcı girdiler · dengeli takım oluşturma · zamanlı tema açıklama, görev, devlog, destek · sürümlü oyun teslimi, HTML5 izole oynatma · jüri, ödül, halkın favorisi · duyuru ve hatırlatmalar · medya ve moderasyon · QR doğrulamalı PDF sertifika · bütçe ve lojistik · arşiv · raporlar (CSV ve PDF). Tüm kurallar `Event.settings` ve ilgili tablolardan yönetilir; kodda sabit değildir.
 
 ## Ekranlar
 | Rol | Adres | İçerik |
 |---|---|---|
 | Ziyaretçi | `/`, `/etkinlikler`, `/etkinlik/[slug]`, `/oyunlar`, `/oyun/[slug]`, `/belge-dogrula/[seri]` | Tanıtım, takvim, galeri, HTML5 oynatma, belge doğrulama |
 | Katılımcı | `/panel`, `/panel/karakter`, `/panel/kamp`, `/panel/takim`, `/panel/basvurularim`, `/panel/sertifikalar`, `/panel/bildirimler`, `/panel/profil`, `/galeri`, `/yoklama` | Oyun evreni paneli, piksel avatar, devam/materyal/soru-cevap/yaratıcı girdiler, takım alanı ve teslim, başvuru/davet, belgeler, galeri, QR yoklama |
-| Organizatör | `/panel/yonetim/[slug]/…` | Genel bakış ve CSV, aşamalar, başvuru puanlama/seçim, takımlar, eğitim ve jüri kriterleri, Jam ve destek talepleri, duyurular, sonuçlar/ödül/yayın/sertifika, medya moderasyonu, bütçe ve lojistik, hakediş, ayarlar ve tema sürümleri, denetim kaydı |
+| Organizatör | `/panel/yonetim/[slug]/…` | Genel bakış, CSV ve PDF rapor, aşamalar, başvuru puanlama/seçim, takımlar, eğitim, ekip daveti ve jüri kriterleri, Jam ve destek talepleri, duyurular, e-posta durumu ve şablonları, sonuçlar/ödül/yayın/sertifika, medya moderasyonu, bütçe ve lojistik, hakediş, ayarlar ve tema sürümleri, denetim kaydı |
 | Eğitmen | `/panel/egitim`, `/panel/egitim/[id]` | Oturumlar, süreli QR ve manuel yoklama, materyal, soru-cevap, geri bildirim, mentor talepleri, hakediş |
 | Jüri | `/panel/juri` | Kriterli değerlendirme, taslak ve kilitli gönderim |
-| Yönetici | `/panel/kullanicilar`, `/panel/yonetim` | Kullanıcı/rol yönetimi, yeni etkinlik |
+| Yönetici | `/panel/kullanicilar`, `/panel/fakulteler`, `/panel/yonetim` | Kullanıcı/rol yönetimi, fakülte ve bölümler, yeni etkinlik |
 
 ## Kurulum (geliştirme)
 
@@ -70,7 +70,8 @@ Tüm demo hesapların şifresi seed sırasında verilen `SEED_DEMO_PASSWORD` de�
 | `APP_URL` | ✓ | Uygulamanın kök adresi (e-posta bağlantıları, QR) |
 | `SESSION_SECRET` | ✓ | ≥32 karakter; oyun oynatma bağlantılarını imzalar |
 | `CRON_SECRET` | üretim | `/api/cron` için Bearer anahtarı |
-| `SMTP_URL`, `MAIL_FROM` | üretim | E-posta gönderimi (boşsa e-postalar yalnızca kuyrukta kalır) |
+| `SMTP_URL`, `MAIL_FROM` | üretim | E-posta gönderimi (boşsa e-postalar kuyrukta bekler, panelde uyarı görünür). Ör. `smtps://kullanici:uygulama-sifresi@smtp.gmail.com:465` |
+| `NEXT_PUBLIC_MAX_UPLOAD_MB` | | Tek istekte yüklenebilecek dosya (varsayılan 100; Vercel’de 4) |
 | `STORAGE_DIR` | | Dosya depolama dizini (varsayılan `.storage`) |
 | `STORAGE_DRIVER` | Vercel | `db` ise dosyalar PostgreSQL’de saklanır (Vercel’in dosya sistemi kalıcı değildir) |
 | `GAME_ORIGIN` | önerilir | HTML5 oyunların servis edileceği ayrı alan adı |

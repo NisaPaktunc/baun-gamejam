@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 0.12.0 — Teslim öncesi denetim
+- Düzeltme: formlar doğrulama hatasında yazılanları silmiyor; oyun kaydı güncellenince ekran görüntüleri ve emeği geçenler kaybolmuyor; oturum güncellemesi görevlileri silmiyor; davet süresi dolunca yedekten çağırma kontenjan doluyken durmuyor; bildirim bağlantıları doğru sayfaya gidiyor; tablolar telefonda sayfayı taşırmıyor.
+- Düzeltme: 10 dakikalık zamanlanmış iş (geçersiz YAML) ve demo verisi görevi (görselleri kalıcı olmayan diske yazıyordu); HTML5 oyunlar yalıtılmış çerçevede kendi dosyalarını yükleyebiliyor.
+- E-posta: SMTP yoksa "gönderildi" sayılmıyor; istekten hemen sonra gönderiliyor; organizatör durumu görüyor, başarısızları yeniden deniyor, şablonları düzenliyor.
+- Güvenlik: etkinliğe özel ve gizlenen görseller bağlantıyla açılmıyor; içerik güvenliği politikası; görsellerden konum bilgisi siliniyor; zip bombası sınırı; arşiv etkinliklerde yazma koruması; süresi dolan verilerin temizliği.
+- Yeni ekranlar: e-postayla ekip daveti, eğitim oturumu düzenleme, takım profili, materyal dosyası, tema görselleri ve sponsor logosu, belge metinleri, PDF rapor, fakülte/bölüm yönetimi, galeride video, diğer cihazlardan çıkış.
+
 ## 0.11.0 — Demo için eksiksiz ekranlar
 - Organizatör: ayarlar (kontenjan, eşikler, seçim kriterleri, dinamik form alanları, SSS, sponsor), tema sürümleri ön izleme/yayın, bütçe ve lojistik, hakediş onayı, sonuçlar/ödül/oyun yayını/sertifika iptali, medya moderasyonu, denetim kaydı, yıllar arası karşılaştırma.
 - Katılımcı: kamp sayfası (devam, materyal, soru-cevap, geri bildirim, yaratıcı girdiler), galeri ve canlı duvar, profil, bildirimler.

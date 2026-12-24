@@ -3,24 +3,24 @@
 ## Sınırlılıklar
 
 - **Öğrenci durumu doğrulaması:** OBS entegrasyonu varsayılmamıştır. Doğrulama, etkinlik ayarındaki üniversite alan adına (`ogr.balikesir.edu.tr`) gönderilen tek kullanımlık e-posta bağlantısıyla yapılır; transkript organizatör tarafından incelenir.
-- **Hesap oluşturma akışı:** Başvuru sahibi, e-posta doğrulaması için başvurudan önce hesap açar. Kabul edildiğinde aynı hesaba etkinlik katılımcı rolü verilir; organizatörün başvurusuz eklediği kişiler için aktivasyon bağlantısı (`ACTIVATION` token) akışı mevcuttur.
-- **Dosya deposu:** Varsayılan sürücü yerel disktir. Sunucusuz üretim ortamında kalıcılık için S3 uyumlu sürücü (`StorageDriver` arayüzü) eklenmelidir.
-- **Zararlı dosya taraması:** İçerik imzası ve PDF aktif içerik kontrolü yapılır; antivirüs (ör. ClamAV) entegrasyonu yoktur.
-- **Görsel optimizasyonu:** Next.js görsel bileşenine bırakılmıştır; yüklemede yeniden boyutlandırma yapılmaz.
-- **Arayüz:** Tasarım sistemi teslim sonrası uygulanacak; servis katmanı tüm işlevleri sağlar.
-- **PDF rapor:** Sertifikalar PDF'tir; yönetim raporları CSV olarak dışa aktarılır.
+- **Hesap oluşturma:** Başvuru girişsiz yapılır. Kabul edilen öğrenciye ve davet edilen ekip üyesine e-postayla süreli aktivasyon bağlantısı gider; şifreyi yalnızca e-postanın sahibi belirler. Bu nedenle canlıda `SMTP_URL` tanımlı olmalıdır.
+- **Dosya deposu:** Yerel disk veya veritabanı (`STORAGE_DRIVER=db`). Çok sayıda büyük dosya beklenen kurulumda S3 uyumlu sürücü (`StorageDriver` arayüzü) eklenmelidir.
+- **Zararlı dosya taraması:** İçerik imzası, PDF aktif içerik ve zip boyut kontrolü yapılır; görseller yeniden kodlanır. Antivirüs (ör. ClamAV) entegrasyonu yoktur.
+- **Video:** Yüklenen video yeniden kodlanmaz; MP4 (H.264) her tarayıcıda oynar.
+- **İçerik güvenliği politikası:** Sayfalar kısmen statik üretildiği için satır içi betiklere (`unsafe-inline`) izin verilir; betik, çerçeve ve bağlantı kaynakları yine uygulamanın kendisiyle sınırlıdır.
+- **Bağımlılık:** `mysql2` (yalnızca Prisma CLI içinden gelir, uygulama kullanmaz) güvenlik uyarısı nedeniyle `package.json` › `overrides` ile yamalı sürüme sabitlenmiştir.
 
 ## Veri saklama
 
 | Veri | Saklama |
 |---|---|
-| Transkriptler | Etkinlik arşivlendikten 1 yıl sonra silinir |
-| Reddedilen başvurular | Önceki ret önceliği için öğrenci no + durum 3 yıl; diğer alanlar 1 yıl |
-| Oturumlar, token'lar, hız sınırı sayaçları | Süresi dolduktan sonra temizlenir |
-| Denetim kayıtları | 3 yıl |
+| Transkriptler | Etkinlik arşivlenip sonuç aşaması bittikten 1 yıl sonra içerik otomatik silinir (`retention.service.ts`) |
+| Reddedilen başvurular | Önceki ret önceliği için saklanır; silme talebinde elle anonimleştirilir |
+| Oturumlar, token'lar, hız sınırı sayaçları | Süresi dolunca zamanlanmış işle temizlenir |
+| Denetim kayıtları | Kalıcı (kişisel veri içermez) |
 | Arşiv sayfaları | Kalıcı; yalnızca ad-soyad ve rol içerir |
 
 Kullanıcı silme talebinde hesap pasifleştirilir ve kişisel alanlar anonimleştirilir; arşivdeki ad-soyad talep üzerine kaldırılır.
 
 ## Dosya yükleme boyutu (Vercel)
-Uygulama transkript (10 MB) ve oyun paketi (100 MB) dosyalarını server action ile alır (`next.config.ts` → `bodySizeLimit: 100mb`). Vercel sunucusuz fonksiyonları tek istekte yaklaşık 4.5 MB kabul eder. Vercel'de büyük oyun paketleri için takımların indirme bağlantısı alanını (itch.io vb.) kullanması önerilir; kendi sunucuda (Node) çalıştırıldığında sınır geçerli değildir.
+Uygulama transkript (10 MB) ve oyun paketi (100 MB) dosyalarını server action ile alır (`next.config.ts` → `bodySizeLimit: 100mb`). Vercel sunucusuz fonksiyonları tek istekte yaklaşık 4.5 MB kabul eder. Sınır aşılırsa form, dosyayı göndermeden önce uyarır (`NEXT_PUBLIC_MAX_UPLOAD_MB`). Vercel'de büyük oyun paketleri için takımların indirme bağlantısı alanını (itch.io vb.) kullanması önerilir; kendi sunucuda (Node) çalıştırıldığında sınır geçerli değildir.
