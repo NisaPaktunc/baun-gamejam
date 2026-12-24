@@ -9,7 +9,10 @@ import { PrismaClient, type Category, type Role } from "../src/generated/prisma/
 import { hashPassword } from "../src/lib/password";
 import { defaultEventSettings } from "../src/modules/event/settings.schema";
 import { newSerial } from "../src/modules/certificate/certificate.service";
+import type { FileKind } from "../src/modules/files/file-policy";
 import { storeValidatedFile } from "../src/modules/files/files.service";
+import { storage } from "../src/modules/files/storage";
+import { demoGameZip, demoTranscript } from "./demo-assets";
 import { deflateSync, crc32 } from "node:zlib";
 
 /** Sentetik galeri görseli: küçük piksel-art PNG (dış dosya gerekmez). */
@@ -59,7 +62,9 @@ async function main() {
   await db.game.deleteMany({ where: { eventId: { in: ids } } });
   await db.application.deleteMany({ where: { eventId: { in: ids } } });
   await db.event.deleteMany({ where: { id: { in: ids } } });
-  await db.fileObject.deleteMany({ where: { owner: { email: { startsWith: "demo-" } } } });
+  const demoFiles = { owner: { email: { startsWith: "demo-" } } };
+  for (const f of await db.fileObject.findMany({ where: demoFiles, select: { storageKey: true } })) await storage.remove(f.storageKey);
+  await db.fileObject.deleteMany({ where: demoFiles });
   await db.user.deleteMany({ where: { email: { startsWith: "demo-" } } });
   // Demo sıfırlanınca giriş hız sınırı sayaçları da sıfırlanır (aynı makineden tekrarlı demo/test girişleri için).
   await db.rateLimitBucket.deleteMany({ where: { key: { startsWith: "login:" } } });
@@ -92,7 +97,8 @@ async function main() {
   for (let i = 0; i < 24; i++) students.push(await user(i === 0 ? `demo-katilimci@${STUDENT}` : `demo-ogr${String(i).padStart(2, "0")}@${STUDENT}`, name(i)));
   const cat = (i: number): Category => (i % 3 === 2 ? "DESIGNER" : "PROGRAMMER");
 
-  const transcript = await db.fileObject.create({ data: { ownerId: admin.id, visibility: "PRIVATE", storageKey: "seed/ornek-transkript.pdf", originalName: "ornek-transkript.pdf", mime: "application/pdf", size: 1024, sha256: "seed" } });
+  const store = async (kind: FileKind, fileName: string, data: Buffer, ownerId: string) => db.fileObject.create({ data: (await storeValidatedFile(kind, { name: fileName, data })).record(ownerId) });
+  const transcript = await store("transcript", "ornek-transkript.pdf", await demoTranscript(), admin.id);
 
   const theme = (color: string, version = 1) => ({ version, isActive: true, primaryColor: color, secondaryColor: "#f59e0b", fontFamily: "Inter", layout: { sections: ["hero", "countdown", "about", "schedule", "sponsors", "faq", "games"], heroStyle: "centered" } });
   const base = (slug: string, nameStr: string, year: number, color: string) => ({
@@ -166,8 +172,12 @@ async function main() {
     if (t < 3) {
       const titles26 = ["Yankı Labirenti", "Son Ses", "Eko Kule"];
       // İlk iki oyun onaylı ve yayında (halk oylaması açık); üçüncüsü yayın onayı bekliyor.
-      const g = await db.game.create({ data: { eventId: e2.id, teamId: team.id, slug: `ornek-oyun-2026-${t}`, title: titles26[t], description: "Sesin yankısıyla yol bulunan bir bulmaca-platform oyunu.", genre: ["Bulmaca", "Platform", "Strateji"][t], engine: ["Godot", "Unity", "Godot"][t], repoUrl: `https://github.com/ornek/${t}`, downloadUrl: "https://example.com/oyun.zip", isPublished: t < 2, publishedAt: t < 2 ? at(-1, 20) : null } });
-      const v = await db.gameVersion.create({ data: { gameId: g.id, version: 1, submittedById: students[t * 3].id, notes: "İlk teslim", submittedAt: at(-1, 15 + t) } });
+      const cover = await store("image", `kapak-${t}.png`, pixelPng(t + 2, 480, 270), students[t * 3].id);
+      const build = t < 2 ? await store("gamebuild", `oyun-${t}.zip`, demoGameZip(titles26[t], ["#7c3aed", "#0ea5e9"][t]), students[t * 3].id) : null;
+      const g = await db.game.create({ data: { eventId: e2.id, teamId: team.id, coverFileId: cover.id, playInstructions: build ? "Ok tuşları, A/D, fare veya dokunmayla hareket et. 30 saniyede en çok yankıyı topla, kırmızılardan kaç." : null,
+        credits: { create: ["Oynanış programlama", "Seviye programlama", "Görsel tasarım"].map((role, k) => ({ userId: students[t * 3 + k].id, role })) },
+        screenshots: { create: { fileId: (await store("image", `ekran-${t}.png`, pixelPng(t + 9, 480, 270), students[t * 3].id)).id, order: 0 } }, slug: `ornek-oyun-2026-${t}`, title: titles26[t], description: "Sesin yankısıyla yol bulunan bir bulmaca-platform oyunu.", genre: ["Bulmaca", "Platform", "Strateji"][t], engine: ["Godot", "Unity", "Godot"][t], repoUrl: `https://github.com/ornek/${t}`, downloadUrl: "https://example.com/oyun.zip", isPublished: t < 2, publishedAt: t < 2 ? at(-1, 20) : null } });
+      const v = await db.gameVersion.create({ data: { gameId: g.id, version: 1, buildFileId: build?.id, isHtml5: !!build, submittedById: students[t * 3].id, notes: "İlk teslim", submittedAt: at(-1, 15 + t) } });
       await db.game.update({ where: { id: g.id }, data: { finalVersionId: v.id } });
     }
   }
@@ -196,8 +206,7 @@ async function main() {
   const posts: { id: string }[] = [];
   for (const [k, caption] of captions.entries()) {
     const author = students[(k * 2) % 12];
-    const stored = await storeValidatedFile("media", { name: `jam-${k + 1}.png`, data: pixelPng(k) });
-    const f = await db.fileObject.create({ data: stored.record(author.id) });
+    const f = await store("media", `jam-${k + 1}.png`, pixelPng(k, 480, 360), author.id);
     posts.push(await db.mediaPost.create({ data: { eventId: e2.id, authorId: author.id, fileId: f.id, caption, visibility: k === 6 ? "EVENT" : "PUBLIC", albumId: k < 4 ? album.id : null, createdAt: new Date(now - (8 - k) * 3_600_000) } }));
   }
   await db.mediaLike.createMany({ data: students.slice(0, 7).map((st, j) => ({ postId: posts[j % 3].id, userId: st.id })) });
