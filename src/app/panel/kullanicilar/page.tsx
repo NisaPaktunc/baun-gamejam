@@ -54,5 +54,5 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
 }
 
 export default function Page(props: PageProps<"/panel/kullanicilar">) {
-  return <PageShell wide eyebrow="Sistem yönetimi" title="Kullanıcılar ve roller"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Users searchParams={props.searchParams as Promise<SP>} /></Suspense></PageShell>;
+  return <PageShell wide eyebrow="Sistem yönetimi" title="Kullanıcılar ve roller" actions={<Link href="/panel/fakulteler" className="btn-ghost">Fakülteler ve bölümler</Link>}><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Users searchParams={props.searchParams as Promise<SP>} /></Suspense></PageShell>;
 }
