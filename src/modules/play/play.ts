@@ -3,6 +3,7 @@ import { unzipSync } from "fflate";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { safeEqual } from "@/lib/crypto";
+import { AppError } from "@/lib/errors";
 import { storage } from "@/modules/files/storage";
 
 /**
@@ -39,10 +40,39 @@ const MIME: Record<string, string> = {
 };
 
 export function safeEntryPath(raw: string[]) {
-  const p = raw.map(decodeURIComponent).join("/");
+  let p: string;
+  try { p = raw.map(decodeURIComponent).join("/"); } catch { return null; }
   if (!p || p.includes("\0") || p.split("/").some((s) => s === ".." || s === "." || s === "") || p.startsWith("/")) return null;
   const ext = p.split(".").pop()?.toLowerCase() ?? "";
   return MIME[ext] ? { path: p, mime: MIME[ext] } : null;
+}
+
+const MAX_FILES = 3000;
+const MAX_UNPACKED = 300 * 1024 * 1024;
+
+/** Zip'i sınırlarla açar: dosya sayısı ve açılmış toplam boyut aşılırsa (zip bombası) reddeder. */
+function unpack(data: Buffer, only?: (name: string) => boolean) {
+  let count = 0, total = 0;
+  const names: string[] = [];
+  const files = unzipSync(new Uint8Array(data), {
+    filter: (f) => {
+      count++; total += f.originalSize;
+      if (count > MAX_FILES || total > MAX_UNPACKED) throw new AppError("VALIDATION", "Oyun paketi açıldığında çok büyük.");
+      if (!f.name.endsWith("/")) names.push(f.name);
+      return !f.name.endsWith("/") && (!only || only(f.name));
+    },
+  });
+  // Tek klasör içinde paketlenmiş zip'ler köke indirilir.
+  const roots = new Set(names.map((k) => k.split("/")[0]));
+  const prefix = roots.size === 1 && !names.includes("index.html") ? `${[...roots][0]}/` : "";
+  return { files, names, prefix };
+}
+
+/** Teslim anında kontrol: paket açılabiliyor mu, kökünde (ya da tek klasöründe) index.html var mı? */
+export function assertPlayableBuild(data: Buffer) {
+  let r;
+  try { r = unpack(data, () => false); } catch (e) { throw e instanceof AppError ? e : new AppError("VALIDATION", "Zip dosyası açılamadı."); }
+  if (!r.names.includes(`${r.prefix}index.html`)) throw new AppError("VALIDATION", "Tarayıcıda oynatmak için zip'in kökünde index.html olmalı.");
 }
 
 const cache = new Map<string, { files: Record<string, Uint8Array>; at: number }>();
@@ -54,12 +84,11 @@ export async function loadBuild(versionId: string) {
   if (!v?.isHtml5 || !v.buildFileId) return null;
   const f = await db.fileObject.findUnique({ where: { id: v.buildFileId } });
   if (!f || f.mime !== "application/zip") return null;
-  const files = unzipSync(new Uint8Array(await storage.get(f.storageKey)));
-  // Tek klasör içinde paketlenmiş zip'leri köke indir.
-  const roots = new Set(Object.keys(files).map((k) => k.split("/")[0]));
-  const prefix = roots.size === 1 && !files["index.html"] ? `${[...roots][0]}/` : "";
-  const norm = Object.fromEntries(Object.entries(files).filter(([k]) => k.startsWith(prefix) && !k.endsWith("/")).map(([k, v]) => [k.slice(prefix.length), v]));
-  if (cache.size > 20) cache.delete(cache.keys().next().value!);
+  let unpacked;
+  try { unpacked = unpack(await storage.get(f.storageKey)); } catch { return null; }
+  const { files, prefix } = unpacked;
+  const norm = Object.fromEntries(Object.entries(files).filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]));
+  if (cache.size >= 5) cache.delete(cache.keys().next().value!);
   cache.set(versionId, { files: norm, at: Date.now() });
   return norm;
 }
@@ -67,7 +96,9 @@ export async function loadBuild(versionId: string) {
 export const SANDBOX_HEADERS = {
   "Content-Security-Policy": "sandbox allow-scripts allow-pointer-lock; default-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:; connect-src 'self' blob: data:; frame-ancestors 'self'",
   "X-Content-Type-Options": "nosniff",
-  "Cross-Origin-Resource-Policy": "same-site",
+  // Sandbox opak kökendir: oyunun kendi betik, görsel ve wasm istekleri tarayıcıya "çapraz köken" görünür.
+  "Cross-Origin-Resource-Policy": "cross-origin",
+  "Access-Control-Allow-Origin": "*",
   "Referrer-Policy": "no-referrer",
   "Cache-Control": "private, max-age=600",
 };

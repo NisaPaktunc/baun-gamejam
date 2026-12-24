@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
+import sharp from "sharp";
 import { zipSync, strToU8 } from "fflate";
 import { db } from "@/lib/db";
 import { loadPrincipal, type Principal } from "@/lib/authz";
@@ -17,9 +18,10 @@ import { cleanupUsers, makeUser, uid } from "./helpers";
 const users: string[] = [];
 let eventId: string, slug: string, org: Principal, stu: Principal, outsider: Principal, imgId: string;
 const P = async (id: string) => (await loadPrincipal(id))!;
-const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e221bc330000000049454e44ae426082", "hex");
+let PNG: Buffer;
 
 beforeAll(async () => {
+  PNG = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#7c3aed" } }).png().toBuffer();
   const [o, s, x] = await Promise.all([makeUser(), makeUser(), makeUser()]);
   users.push(o.id, s.id, x.id);
   slug = uid();
