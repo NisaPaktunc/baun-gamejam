@@ -9,4 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ vars.CRON_ENABLED == 'true' }}
     steps:
-      - run: curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/cron"
+      - name: Zamanlanmış görevleri tetikle
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron"

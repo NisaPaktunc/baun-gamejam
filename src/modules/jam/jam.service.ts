@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
 import { assertTeamAccess } from "@/modules/team/team.service";
+import { assertEventWritable } from "@/modules/event/event.service";
 import { notifyEventRole } from "@/modules/notify/notifications";
 
 const id = z.string().cuid();
@@ -14,6 +15,7 @@ const themeSchema = z.object({ eventId: id, theme: z.string().trim().min(2).max(
 export async function setJamTheme(p: Principal | null, input: unknown) {
   const d = themeSchema.parse(input);
   authorize(p, "event.manage", d.eventId);
+  await assertEventWritable(d.eventId);
   await db.$transaction(async (tx) => {
     await tx.jamTheme.upsert({ where: { eventId: d.eventId }, create: d, update: { theme: d.theme, revealAt: d.revealAt, submissionEnd: d.submissionEnd } });
     await audit({ actorId: p.id, eventId: d.eventId, action: "jam.theme_set", entity: "JamTheme", entityId: d.eventId }, tx);
@@ -34,6 +36,7 @@ export async function getJamInfo(p: Principal | null, eventId: string, now = new
 
 export async function extendJam(p: Principal | null, eventId: string, until: Date, reason: string) {
   authorize(p, "event.manage", eventId);
+  await assertEventWritable(eventId);
   const t = await db.jamTheme.findUnique({ where: { eventId } });
   if (!t) throw new AppError("NOT_FOUND", "Jam bilgisi yok.");
   if (until <= (t.extendedUntil ?? t.submissionEnd)) throw new AppError("VALIDATION", "Yeni bitiş mevcut bitişten sonra olmalı.");
@@ -83,7 +86,7 @@ export async function postDevlog(p: Principal | null, teamId: string, body: stri
 export async function openTicket(p: Principal | null, teamId: string, body: string) {
   const { team } = await assertTeamAccess(p, teamId, true);
   const t = await db.supportTicket.create({ data: { teamId, openerId: p!.id, body: z.string().trim().min(5).max(2000).parse(body) } });
-  await db.$transaction((tx) => notifyEventRole(tx, team.eventId, ["INSTRUCTOR", "ASSISTANT_INSTRUCTOR"], { type: "ticket.opened", title: "Yeni destek talebi", body: "Bir takım yardım istiyor.", link: "/destek" }));
+  await db.$transaction((tx) => notifyEventRole(tx, team.eventId, ["INSTRUCTOR", "ASSISTANT_INSTRUCTOR"], { type: "ticket.opened", title: "Yeni destek talebi", body: "Bir takım yardım istiyor.", link: "/panel/egitim" }));
   return t;
 }
 
@@ -105,7 +108,7 @@ export async function workspace(p: Principal | null, teamId: string) {
       tasks: { orderBy: { createdAt: "asc" } },
       devlogs: { orderBy: { createdAt: "desc" }, take: 50 },
       tickets: { orderBy: { createdAt: "desc" } },
-      game: { include: { versions: { orderBy: { version: "desc" }, select: { id: true, version: true, submittedAt: true, isHtml5: true } } } },
+      game: { include: { screenshots: { orderBy: { order: "asc" }, select: { fileId: true } }, credits: { select: { userId: true, role: true } }, versions: { orderBy: { version: "desc" }, select: { id: true, version: true, submittedAt: true, isHtml5: true } } } },
     },
   });
 }

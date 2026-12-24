@@ -8,7 +8,9 @@ const MAX_ATTEMPTS = 5;
  * Kuyruktaki e-postaları gönderir. FOR UPDATE SKIP LOCKED: paralel worker'lar aynı e-postayı iki kez almaz.
  * Hata: üstel geri çekilme ile yeniden denenir, 5 denemeden sonra FAILED (panelden yeniden kuyruğa alınabilir).
  */
-export async function processOutbox(mailer: Mailer = createMailer(), batch = 20) {
+export async function processOutbox(mailer: Mailer | null = createMailer(), batch = 20) {
+  // Üretimde SMTP tanımlı değilse e-postalar "gönderildi" sayılmaz; tanımlanana kadar kuyrukta bekler.
+  if (!mailer) return { sent: 0, failed: 0 };
   const jobs = await db.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "EmailOutbox" WHERE status = 'PENDING' AND "sendAfter" <= now()
@@ -21,7 +23,7 @@ export async function processOutbox(mailer: Mailer = createMailer(), batch = 20)
   let sent = 0, failed = 0;
   for (const j of jobs) {
     try {
-      const custom = await db.emailTemplate.findFirst({ where: { key: j.templateKey }, orderBy: { eventId: { sort: "desc", nulls: "last" } } });
+      const custom = await db.emailTemplate.findFirst({ where: { key: j.templateKey, OR: [{ eventId: null }, ...(j.eventId ? [{ eventId: j.eventId }] : [])] }, orderBy: { eventId: { sort: "desc", nulls: "last" } } });
       const tpl = custom ?? DEFAULT_TEMPLATES[j.templateKey];
       if (!tpl) throw new Error(`template ${j.templateKey} missing`);
       await mailer.send({ to: j.toEmail, ...render(tpl, j.payload as Record<string, unknown>) });
@@ -44,5 +46,6 @@ export async function processOutbox(mailer: Mailer = createMailer(), batch = 20)
   return { sent, failed };
 }
 
-export const retryFailed = (ids: string[]) =>
-  db.emailOutbox.updateMany({ where: { id: { in: ids }, status: "FAILED" }, data: { status: "PENDING", attempts: 0, sendAfter: new Date() } });
+/** Etkinliğin başarısız e-postalarını yeniden kuyruğa alır (yetkiyi çağıran servis kontrol eder). */
+export const requeueFailed = (eventId: string) =>
+  db.emailOutbox.updateMany({ where: { eventId, status: "FAILED" }, data: { status: "PENDING", attempts: 0, sendAfter: new Date() } });
