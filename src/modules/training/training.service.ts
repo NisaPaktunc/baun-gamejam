@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { authorize, hasRole, requireAuth, type Principal } from "@/lib/authz";
+import { assertEventWritable } from "@/modules/event/event.service";
 import { notifyEventRole } from "@/modules/notify/notifications";
 import { assertCanRunSession, assertCanViewSession, isStaff, loadSession } from "./access";
 import { answerSchema, feedbackSchema, materialSchema, questionSchema, sessionCreateSchema, sessionUpdateSchema } from "./training.schema";
@@ -22,6 +23,7 @@ async function syncStaff(tx: Tx, eventId: string, sessionId: string, staff: { us
 export async function createSession(p: Principal | null, input: unknown) {
   const { staff, ...d } = sessionCreateSchema.parse(input);
   authorize(p, "training.manage", d.eventId);
+  await assertEventWritable(d.eventId);
   return db.$transaction(async (tx) => {
     const s = await tx.trainingSession.create({ data: d });
     await syncStaff(tx, d.eventId, s.id, staff);
@@ -35,13 +37,18 @@ export async function updateSession(p: Principal | null, input: unknown) {
   const { sessionId, staff, ...d } = sessionUpdateSchema.parse(input);
   const s = await loadSession(sessionId);
   authorize(p, "training.manage", s.eventId);
+  await assertEventWritable(s.eventId);
+  // Onaylanan süre hakedişe dönüştü: görevli ve süre artık düzeltme kaydıyla değişir.
+  const sameStaff = !staff || (staff.length === s.staff.length && staff.every((x) => s.staff.some((y) => y.userId === x.userId && y.role === x.role)));
+  if (s.approvedAt && (!sameStaff || (d.plannedMinutes ?? s.plannedMinutes) !== s.plannedMinutes || (d.startsAt && +d.startsAt !== +s.startsAt))) throw new AppError("CONFLICT", "Süresi onaylanmış oturumun zamanı ve görevlileri değiştirilemez.");
   await db.$transaction(async (tx) => {
     await tx.trainingSession.update({ where: { id: sessionId }, data: d });
     if (staff) await syncStaff(tx, s.eventId, sessionId, staff);
-    if (d.startsAt || d.location)
-      await notifyEventRole(tx, s.eventId, ["PARTICIPANT", "INSTRUCTOR", "ASSISTANT_INSTRUCTOR"], {
-        type: "training.changed", title: "Eğitim programı değişti", body: `"${d.title ?? s.title}" eğitiminin zamanı veya yeri güncellendi.`, link: "/egitimler",
-      });
+    if ((d.startsAt && +d.startsAt !== +s.startsAt) || (d.location && d.location !== s.location)) {
+      const n = { type: "training.changed", title: "Eğitim programı değişti", body: `"${d.title ?? s.title}" eğitiminin zamanı veya yeri güncellendi.` };
+      await notifyEventRole(tx, s.eventId, ["PARTICIPANT"], { ...n, link: "/panel/kamp" });
+      await notifyEventRole(tx, s.eventId, ["INSTRUCTOR", "ASSISTANT_INSTRUCTOR"], { ...n, link: "/panel/egitim" });
+    }
     await audit({ actorId: p.id, eventId: s.eventId, action: "training.update", entity: "TrainingSession", entityId: sessionId, meta: { fields: Object.keys(d) } }, tx);
   });
 }
@@ -52,7 +59,7 @@ export async function schedule(p: Principal | null, eventId: string) {
   return db.trainingSession.findMany({
     where: { eventId },
     orderBy: { startsAt: "asc" },
-    select: { id: true, title: true, description: true, location: true, startsAt: true, plannedMinutes: true, staff: { select: { userId: true, role: true } } },
+    select: { id: true, title: true, description: true, location: true, startsAt: true, plannedMinutes: true, approvedAt: true, staff: { select: { userId: true, role: true } } },
   });
 }
 
@@ -62,6 +69,13 @@ export async function addMaterial(p: Principal | null, input: unknown) {
   assertCanRunSession(p, s);
   if (d.fileId && !(await db.fileObject.findFirst({ where: { id: d.fileId, ownerId: p!.id } }))) throw new AppError("VALIDATION", "Dosya geçersiz.");
   return db.trainingMaterial.create({ data: { ...d, uploaderId: p!.id } });
+}
+
+export async function removeMaterial(p: Principal | null, materialId: string) {
+  const m = await db.trainingMaterial.findUnique({ where: { id: materialId } });
+  if (!m) throw new AppError("NOT_FOUND", "Materyal bulunamadı.");
+  assertCanRunSession(p, await loadSession(m.sessionId));
+  await db.trainingMaterial.delete({ where: { id: m.id } });
 }
 
 export async function materials(p: Principal | null, sessionId: string) {
@@ -141,7 +155,7 @@ export async function campView(p: Principal | null, eventId: string) {
     select: {
       id: true, title: true, description: true, location: true, startsAt: true, plannedMinutes: true,
       staff: { select: { userId: true, role: true } },
-      materials: { orderBy: { createdAt: "asc" }, select: { id: true, title: true, kind: true, url: true } },
+      materials: { orderBy: { createdAt: "asc" }, select: { id: true, title: true, kind: true, url: true, fileId: true } },
       questions: { orderBy: { createdAt: "asc" }, select: { id: true, body: true, answer: true, askerId: true, answeredAt: true } },
       attendances: { where: { userId: p.id }, select: { status: true, method: true } },
       feedbacks: { where: { userId: p.id }, select: { rating: true, comment: true } },
@@ -163,7 +177,7 @@ export async function sessionInsights(p: Principal | null, sessionId: string) {
   const s = await loadSession(sessionId);
   assertCanRunSession(p, s);
   const [materials, questions, fb] = await Promise.all([
-    db.trainingMaterial.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" }, select: { id: true, title: true, kind: true, url: true } }),
+    db.trainingMaterial.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" }, select: { id: true, title: true, kind: true, url: true, fileId: true } }),
     db.trainingQuestion.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" }, select: { id: true, body: true, answer: true, askerId: true } }),
     db.trainingFeedback.findMany({ where: { sessionId }, select: { rating: true, comment: true } }),
   ]);

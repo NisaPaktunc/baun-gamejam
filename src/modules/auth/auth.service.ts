@@ -72,6 +72,8 @@ export async function login(input: unknown, meta: RequestMeta) {
 
   return db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
+    // Sınır yalnızca başarısız denemeleri hedefler: doğru şifre hesabın sayacını sıfırlar (IP sayacı kalır).
+    await tx.rateLimitBucket.deleteMany({ where: { key: `login:email:${sha256(email)}` } });
     const token = await createSession(user.id, meta, tx);
     await audit({ actorId: user.id, action: "auth.login", entity: "User", entityId: user.id, ip: meta.ip }, tx);
     return { token, mustChangePassword: user.mustChangePassword };
@@ -113,6 +115,7 @@ export async function resetPassword(input: unknown, meta: RequestMeta, type: "PA
 
 export async function changePassword(userId: string, input: unknown, meta: RequestMeta) {
   const { currentPassword, newPassword } = changePasswordSchema.parse(input);
+  await rateLimit(`pwchange:${userId}`, AUTH.loginRate.limit, AUTH.loginRate.windowSec);
   if (currentPassword === newPassword) throw new AppError("VALIDATION", "Yeni şifre eskisiyle aynı olamaz.");
   const user = await db.user.findUnique({ where: { id: userId } });
   if (!user?.passwordHash || !(await verifyPassword(user.passwordHash, currentPassword)))

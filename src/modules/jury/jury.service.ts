@@ -5,7 +5,8 @@ import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
 import { sha256 } from "@/lib/crypto";
-import { authorize, can, hasRole, requireAuth, type Principal } from "@/lib/authz";
+import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
+import { assertEventWritable } from "@/modules/event/event.service";
 
 const id = z.string().cuid();
 
@@ -24,6 +25,7 @@ const criteriaSchema = z.object({
 export async function setJuryCriteria(p: Principal | null, input: unknown) {
   const d = criteriaSchema.parse(input);
   authorize(p, "event.manage", d.eventId);
+  await assertEventWritable(d.eventId);
   await db.$transaction(async (tx) => {
     if (await tx.juryEvaluation.count({ where: { game: { eventId: d.eventId } } })) throw new AppError("CONFLICT", "Değerlendirme başladıktan sonra kriterler değiştirilemez.");
     await tx.juryCriterion.deleteMany({ where: { eventId: d.eventId } });
@@ -50,6 +52,9 @@ export async function saveEvaluation(p: Principal | null, input: unknown) {
   if (!g) throw new AppError("NOT_FOUND", "Oyun bulunamadı.");
   authorize(p, "jury.evaluate", g.eventId);
   if (!g.finalVersionId) throw new AppError("CONFLICT", "Oyunun jüri sürümü kesinleşmedi.");
+  await assertEventWritable(g.eventId);
+  const results = await db.eventPhase.findUnique({ where: { eventId_type: { eventId: g.eventId, type: "RESULTS" } }, select: { startsAt: true } });
+  if (results && new Date() >= results.startsAt) throw new AppError("CONFLICT", "Sonuçlar açıklandı; değerlendirme artık değiştirilemez.");
   const criteria = await db.juryCriterion.findMany({ where: { eventId: g.eventId } });
   for (const s of d.scores) {
     const c = criteria.find((x) => x.id === s.criterionId);
@@ -139,6 +144,7 @@ export async function assignAward(p: Principal | null, input: unknown) {
   const cat = await db.awardCategory.findUnique({ where: { id: d.categoryId } });
   if (!cat) throw new AppError("NOT_FOUND", "Kategori bulunamadı.");
   authorize(p, "event.manage", cat.eventId);
+  await assertEventWritable(cat.eventId);
   if (!(await db.game.findFirst({ where: { id: d.gameId, eventId: cat.eventId } }))) throw new AppError("VALIDATION", "Oyun bu etkinliğe ait değil.");
   await db.$transaction(async (tx) => {
     await tx.award.deleteMany({ where: { categoryId: d.categoryId, rank: d.rank } });
@@ -173,8 +179,6 @@ export async function voteCounts(eventId: string) {
   const rows = await db.publicVote.groupBy({ by: ["gameId"], where: { eventId }, _count: true, orderBy: { _count: { gameId: "desc" } } });
   return rows.map((r) => ({ gameId: r.gameId, votes: r._count }));
 }
-
-export const isJury = (p: Principal | null, eventId: string) => hasRole(p, "JURY", eventId);
 
 /** Jüri kuyruğu: jüri olduğu etkinliklerdeki kesinleşmiş oyunlar, kriterler ve yalnızca kendi değerlendirmeleri. */
 export async function juryQueue(p: Principal | null) {
@@ -211,6 +215,7 @@ export async function juryCriteriaFor(p: Principal | null, eventId: string) {
 /** Çoklu ödül: etkinliğe yeni ödül kategorisi. */
 export async function addAwardCategory(p: Principal | null, eventId: string, name: string) {
   authorize(p, "event.manage", eventId);
+  await assertEventWritable(eventId);
   const n = z.string().trim().min(2).max(80).parse(name);
   const order = await db.awardCategory.count({ where: { eventId } });
   return db.awardCategory.create({ data: { eventId, name: n, order } });

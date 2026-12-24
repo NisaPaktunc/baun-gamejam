@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
-import { parseSettings } from "@/modules/event/event.service";
+import { assertEventWritable, parseSettings } from "@/modules/event/event.service";
 import { notifyUsers } from "@/modules/notify/notifications";
 import { buildTeams, type Person } from "./team-builder";
 import { ARCHETYPES, type ArchetypeKey } from "./archetypes";
@@ -29,6 +29,7 @@ async function eligible(eventId: string): Promise<Person[]> {
 }
 
 async function assertBeforeJam(eventId: string) {
+  await assertEventWritable(eventId);
   const jam = await db.eventPhase.findUnique({ where: { eventId_type: { eventId, type: "JAM" } } });
   if (jam && new Date() >= jam.startsAt) throw new AppError("CONFLICT", "Jam başladıktan sonra takımlar yeniden oluşturulamaz.");
 }
@@ -51,6 +52,8 @@ export async function applyGeneration(p: Principal | null, generationId: string,
   authorize(p, "team.manage", g.eventId);
   await assertBeforeJam(g.eventId);
   const teams = g.snapshot as unknown as Person[][];
+  const current = new Set((await eligible(g.eventId)).map((x) => x.userId));
+  if (teams.flat().some((m) => !current.has(m.userId))) throw new AppError("CONFLICT", "Ön izlemeden sonra katılımcı listesi değişti. Yeni bir ön izleme oluşturun.");
   await db.$transaction(async (tx) => {
     const had = await tx.team.count({ where: { eventId: g.eventId } });
     if (had && !reason) throw new AppError("VALIDATION", "Yeniden oluşturma için gerekçe girin.");
@@ -69,6 +72,7 @@ const moveSchema = z.object({ eventId: id, userId: id, toTeamId: id, reason: z.s
 export async function moveMember(p: Principal | null, input: unknown) {
   const d = moveSchema.parse(input);
   authorize(p, "team.manage", d.eventId);
+  await assertEventWritable(d.eventId);
   await db.$transaction(async (tx) => {
     const to = await tx.team.findFirst({ where: { id: d.toTeamId, eventId: d.eventId } });
     if (!to) throw new AppError("NOT_FOUND", "Takım bulunamadı.");
@@ -87,7 +91,9 @@ const leaveSchema = z.object({ eventId: id, userId: id, reason: z.string().trim(
 export async function removeParticipant(p: Principal | null, input: unknown) {
   const d = leaveSchema.parse(input);
   authorize(p, "team.manage", d.eventId);
+  await assertEventWritable(d.eventId);
   await db.$transaction(async (tx) => {
+    await tx.teamTask.updateMany({ where: { team: { eventId: d.eventId }, assigneeId: d.userId }, data: { assigneeId: null } });
     await tx.teamMember.deleteMany({ where: { eventId: d.eventId, userId: d.userId } });
     await tx.roleAssignment.deleteMany({ where: { eventId: d.eventId, userId: d.userId, role: "PARTICIPANT" } });
     await tx.application.updateMany({ where: { eventId: d.eventId, userId: d.userId }, data: { status: "WITHDRAWN" } });
@@ -109,8 +115,8 @@ export async function assertTeamAccess(p: Principal | null, teamId: string, writ
 const profileSchema = z.object({
   teamId: id,
   name: z.string().trim().min(2).max(60).optional(),
-  profile: z.string().trim().max(1000).optional(),
-  repoUrl: z.string().url().max(300).refine((u) => u.startsWith("https://github.com/"), "GitHub depo bağlantısı girin").optional(),
+  profile: z.string().trim().max(1000).nullable().optional(),
+  repoUrl: z.string().url().max(300).refine((u) => u.startsWith("https://github.com/"), "GitHub depo bağlantısı girin").nullable().optional(),
   logoFileId: id.optional(),
 });
 
