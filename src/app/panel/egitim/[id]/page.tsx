@@ -7,9 +7,10 @@ import { sessionInsights, sessionRoster } from "@/modules/training/training.serv
 import { attendanceHistory } from "@/modules/training/attendance.service";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, PageShell, Panel, fmtDate, inputCls } from "@/components/ui";
-import { answerAction, markAction, materialAction, warningsAction } from "../actions";
+import { answerAction, markAction, materialAction, removeMaterialAction, warningsAction } from "../actions";
 import { QrPanel } from "./qr";
 
+const MAT: Record<string, string> = { NOTE: "Not", SLIDES: "Sunum", PDF: "PDF", SOURCE: "Kaynak kod", VIDEO: "Video", LINK: "Bağlantı" };
 const ST: Record<string, { l: string; t: "lime" | "violet" | "muted" | "danger" }> = { PRESENT: { l: "Katıldı", t: "lime" }, LATE: { l: "Geç", t: "violet" }, EXCUSED: { l: "Mazeretli", t: "muted" }, ABSENT: { l: "Gelmedi", t: "danger" } };
 
 async function Roster({ params }: { params: Promise<{ id: string }> }) {
@@ -42,12 +43,13 @@ async function Roster({ params }: { params: Promise<{ id: string }> }) {
           </ul>
         </Panel>
         <Panel title="Materyaller" className="lg:col-span-6">
-          <ul className="mb-3 space-y-1 text-sm">{ins.materials.map((m) => <li key={m.id}>{m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer" className="hover:text-lime">{m.title} ↗</a> : m.title} <span className="text-muted">· {m.kind}</span></li>)}{!ins.materials.length && <li className="text-muted">Henüz materyal yok.</li>}</ul>
+          <ul className="mb-3 space-y-1 text-sm">{ins.materials.map((m) => <li key={m.id} className="flex flex-wrap items-center gap-2"><a href={m.url ?? `/api/files/${m.fileId}`} target="_blank" rel="noopener noreferrer" className="hover:text-lime">{m.title} {m.url ? "↗" : "↓"}</a> <span className="text-muted">· {MAT[m.kind] ?? m.kind}</span><MiniForm action={removeMaterialAction} submit="Kaldır" ghost confirm="Materyal kaldırılsın mı?" className="ml-auto"><input type="hidden" name="materialId" value={m.id} /></MiniForm></li>)}{!ins.materials.length && <li className="text-muted">Henüz materyal yok.</li>}</ul>
           <MiniForm action={materialAction} submit="Ekle" className="grid gap-2 sm:grid-cols-2">
             <input type="hidden" name="sessionId" value={r.session.id} />
             <input name="title" required minLength={2} placeholder="Başlık" className={inputCls} aria-label="Materyal başlığı" />
             <select name="kind" className={inputCls} aria-label="Tür"><option value="SLIDES">Sunum</option><option value="LINK">Bağlantı</option><option value="VIDEO">Video</option><option value="SOURCE">Kaynak kod</option><option value="PDF">PDF</option><option value="NOTE">Not</option></select>
-            <input name="url" type="url" required placeholder="https://…" className={`${inputCls} sm:col-span-2`} aria-label="Bağlantı" />
+            <input name="url" type="url" placeholder="https://… (veya aşağıdan dosya seçin)" className={`${inputCls} sm:col-span-2`} aria-label="Bağlantı" />
+            <label className="sm:col-span-2"><span className="eyebrow">Dosya (PDF, görsel veya .zip)</span><input name="file" type="file" accept="application/pdf,image/png,image/jpeg,.zip" className={inputCls} /></label>
           </MiniForm>
         </Panel>
         <Panel title={`Değerlendirme · ${ins.feedback.count} yanıt${ins.feedback.average ? ` · ort. ${ins.feedback.average}/5` : ""}`} className="lg:col-span-6">

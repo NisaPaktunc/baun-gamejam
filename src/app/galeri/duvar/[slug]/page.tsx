@@ -4,6 +4,7 @@ import { getPrincipal } from "@/lib/auth/current";
 import { AppError } from "@/lib/errors";
 import { getEventPage } from "@/modules/event/event.service";
 import { liveWall } from "@/modules/media/media.service";
+import { MediaView } from "@/components/media-view";
 import { AutoRefresh } from "@/components/auto-refresh";
 
 export const metadata = { title: "Canlı duvar" };
@@ -23,8 +24,7 @@ async function Wall({ params }: { params: Promise<{ slug: string }> }) {
         <div className="columns-2 gap-4 md:columns-3 xl:columns-4">
           {posts.map((x) => (
             <figure key={x.id} className="mb-4 break-inside-avoid pixel-corners bg-panel">
-              {/* eslint-disable-next-line @next/next/no-img-element -- yetki kontrollü dosya uç noktası */}
-              <img src={`/api/files/${x.fileId}`} alt={x.caption ?? "Paylaşım"} className="w-full" />
+              <MediaView fileId={x.fileId} isVideo={x.isVideo} alt={x.caption ?? "Paylaşım"} className="w-full" autoPlay />
               {x.caption && <figcaption className="p-3 text-lg">{x.caption}</figcaption>}
             </figure>
           ))}

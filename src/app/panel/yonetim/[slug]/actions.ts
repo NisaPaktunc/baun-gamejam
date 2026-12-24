@@ -9,8 +9,10 @@ import { decide, finalizeSelection, refreshGithub, scoreApplication } from "@/mo
 import { applyGeneration, moveMember, previewTeams, removeParticipant } from "@/modules/team/team.service";
 import { extendJam, setJamTheme, updateTicket } from "@/modules/jam/jam.service";
 import { createAnnouncement } from "@/modules/announce/announce.service";
-import { issueCertificates } from "@/modules/certificate/certificate.service";
-import { createSession } from "@/modules/training/training.service";
+import { issueCertificates, saveCertificateTemplate } from "@/modules/certificate/certificate.service";
+import { createSession, updateSession } from "@/modules/training/training.service";
+import { inviteStaff, removeStaff } from "@/modules/users/users.service";
+import { resetEmailTemplate, retryFailedEmails, saveEmailTemplate } from "@/modules/notify/notify.service";
 import { setJuryCriteria } from "@/modules/jury/jury.service";
 
 const s = (fd: FormData, k: string) => { const v = fd.get(k); return typeof v === "string" && v.trim() !== "" ? v : undefined; };
@@ -89,14 +91,53 @@ export async function moveMemberAction(_: ActionState, fd: FormData) {
   const r = await runAction(async () => { await moveMember(await getPrincipal(), { eventId: s(fd, "eventId"), userId: s(fd, "userId"), toTeamId: s(fd, "toTeamId"), reason: s(fd, "reason") }); });
   refresh(); return r;
 }
+const staffOf = (fd: FormData) => fd.getAll("staff").filter((x): x is string => typeof x === "string").map((v) => { const [userId, role] = v.split(":"); return { userId, role }; });
+
 export async function sessionAction(_: ActionState, fd: FormData) {
   const r = await runAction(async () => {
-    const staff = fd.getAll("staff").filter((x): x is string => typeof x === "string").map((v) => { const [userId, role] = v.split(":"); return { userId, role }; });
+    const staff = staffOf(fd);
     await createSession(await getPrincipal(), {
       eventId: s(fd, "eventId"), title: s(fd, "title"), description: s(fd, "description"), location: s(fd, "location"),
       startsAt: trDate(s(fd, "startsAt")), plannedMinutes: Number(s(fd, "plannedMinutes")), staff,
     });
   });
+  refresh(); return r;
+}
+export async function updateSessionAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => {
+    await updateSession(await getPrincipal(), {
+      sessionId: s(fd, "sessionId"), title: s(fd, "title"), description: s(fd, "description"), location: s(fd, "location"),
+      // Süresi onaylanmış oturumda bu alanlar formda yer almaz.
+      ...(fd.has("startsAt") && { startsAt: trDate(s(fd, "startsAt")), plannedMinutes: Number(s(fd, "plannedMinutes")), staff: staffOf(fd) }),
+    });
+  });
+  refresh(); return r;
+}
+export async function inviteStaffAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let created = false;
+  const r = await runAction(async () => { ({ created } = await inviteStaff(await getPrincipal(), { eventId: s(fd, "eventId"), email: s(fd, "email"), fullName: s(fd, "fullName"), role: s(fd, "role") })); });
+  refresh();
+  return r?.ok ? { ok: true, fieldErrors: { info: created ? "Eklendi. Şifre belirleme bağlantısı e-postayla gönderiliyor." : "Eklendi ve bilgilendirildi." } } : r;
+}
+export async function removeStaffAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await removeStaff(await getPrincipal(), { eventId: s(fd, "eventId"), userId: s(fd, "userId"), role: s(fd, "role") }); });
+  refresh(); return r;
+}
+export async function emailTemplateAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await saveEmailTemplate(await getPrincipal(), { eventId: s(fd, "eventId"), key: s(fd, "key"), subject: s(fd, "subject"), body: s(fd, "body") }); });
+  refresh(); return r;
+}
+export async function resetTemplateAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await resetEmailTemplate(await getPrincipal(), id.parse(s(fd, "eventId")), z.string().parse(s(fd, "key"))); });
+  refresh(); return r;
+}
+export async function retryEmailsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let n = 0;
+  const r = await runAction(async () => { n = await retryFailedEmails(await getPrincipal(), id.parse(s(fd, "eventId"))); });
+  refresh(); return r?.ok ? { ok: true, fieldErrors: { info: `${n} e-posta yeniden sıraya alındı.` } } : r;
+}
+export async function certificateTemplateAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await saveCertificateTemplate(await getPrincipal(), { eventId: s(fd, "eventId"), type: s(fd, "type"), title: s(fd, "title"), body: s(fd, "body") }); });
   refresh(); return r;
 }
 export async function juryCriteriaAction(_: ActionState, fd: FormData) {

@@ -36,6 +36,7 @@ async function Game({ params }: { params: Promise<{ slug: string }> }) {
               {g.repoUrl && <li><a className="text-lime hover:underline" href={g.repoUrl} target="_blank" rel="noopener noreferrer nofollow">GitHub deposu ↗</a></li>}
               {g.videoUrl && <li><a className="text-lime hover:underline" href={g.videoUrl} target="_blank" rel="noopener noreferrer nofollow">Tanıtım videosu ↗</a></li>}
               {g.downloadUrl && <li><a className="text-lime hover:underline" href={g.downloadUrl} target="_blank" rel="noopener noreferrer nofollow">İndir ↗</a></li>}
+              {g.buildFileId && !g.playUrl && <li><a className="text-lime hover:underline" href={`/api/files/${g.buildFileId}`}>Oyun paketini indir (.zip)</a></li>}
               {g.technologies && <li className="text-muted">Teknolojiler: {g.technologies}</li>}
             </ul>
           </Panel>

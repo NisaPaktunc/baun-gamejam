@@ -4,7 +4,8 @@ import { getPrincipal, requireUserPage } from "@/lib/auth/current";
 import { db } from "@/lib/db";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, PageShell, Panel, ROLE_TR, inputCls } from "@/components/ui";
-import { profileAction } from "./actions";
+import { activeSessionCount } from "@/modules/auth/session.repo";
+import { closeSessionsAction, profileAction } from "./actions";
 
 export const metadata = { title: "Profil" };
 
@@ -13,6 +14,7 @@ async function Content() {
   const p = await getPrincipal();
   const me = await db.user.findUniqueOrThrow({ where: { id: u.id }, select: { fullName: true, email: true, phone: true, bio: true } });
   const events = await db.event.findMany({ where: { id: { in: p!.roles.map((r) => r.eventId).filter((x): x is string => !!x) } }, select: { id: true, name: true } });
+  const sessions = await activeSessionCount(u.id);
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       <Panel title="Bilgilerim" className="lg:col-span-7">
@@ -30,6 +32,8 @@ async function Content() {
         <Panel title="Güvenlik">
           <p className="mb-3 text-sm text-muted">Şifreler argon2 ile özetlenerek saklanır. Şifre değişince diğer oturumların kapanır.</p>
           <Link href="/sifre-degistir" className="btn-ghost">Şifremi değiştir</Link>
+          <p className="mb-2 mt-4 text-sm text-muted">Açık oturum: {sessions}{sessions > 1 ? " (bu cihaz dahil)" : " (yalnızca bu cihaz)"}</p>
+          {sessions > 1 && <MiniForm action={closeSessionsAction} submit="Diğer cihazlardan çık" ghost confirm="Bu cihaz dışındaki tüm oturumlar kapatılsın mı?">{null}</MiniForm>}
         </Panel>
         <Panel title="Kişisel veri">
           <p className="text-sm text-muted">Öğrenci numaran, telefonun ve transkriptin yalnızca seçim için yetkili organizatörlere görünür; arşiv ve galeride yayınlanmaz. Takım arkadaşların yalnızca adını ve karakterini görür.</p>

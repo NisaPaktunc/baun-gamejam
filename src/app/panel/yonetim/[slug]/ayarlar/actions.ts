@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal } from "@/lib/auth/current";
 import { all, bool, num, str } from "@/lib/form";
+import { uploadOne } from "@/modules/files/form-upload";
 import {
   activateTheme, addFaq, addFormField, addSponsor, createThemeVersion, removeFaq, removeFormField, removeSponsor,
   setSelectionCriteria, updateEvent, updateSettings,
@@ -57,15 +58,25 @@ export const formFieldAction = act(async (fd) => addFormField(await getPrincipal
 export const removeFormFieldAction = act(async (fd) => removeFormField(await getPrincipal(), { eventId: str(fd, "eventId"), id: str(fd, "id") }));
 
 /** Yeni tema = yeni sürüm; eski sürümler ve arşiv sayfaları etkilenmez (kabul testi 20). */
-export const themeVersionAction = act(async (fd) => createThemeVersion(await getPrincipal(), {
-  eventId: str(fd, "eventId"), primaryColor: str(fd, "primaryColor"), secondaryColor: str(fd, "secondaryColor"), fontFamily: str(fd, "fontFamily"),
-  layout: { sections: all(fd, "sections"), heroStyle: str(fd, "heroStyle") },
-}, { activate: bool(fd, "activate") }));
+export const themeVersionAction = act(async (fd) => {
+  const p = await getPrincipal();
+  // Yeni görsel seçilmezse önceki sürümün görseli taşınır; "kaldır" işaretliyse boş bırakılır.
+  const image = async (k: string) => (await uploadOne(p, fd, k, "image")) ?? (bool(fd, `${k}.remove`) ? undefined : str(fd, `${k}.current`));
+  await createThemeVersion(p, {
+    logoFileId: await image("logo"), coverFileId: await image("cover"), bgFileId: await image("bg"),
+    eventId: str(fd, "eventId"), primaryColor: str(fd, "primaryColor"), secondaryColor: str(fd, "secondaryColor"), fontFamily: str(fd, "fontFamily"),
+    layout: { sections: all(fd, "sections"), heroStyle: str(fd, "heroStyle") },
+  }, { activate: bool(fd, "activate") });
+});
 export const activateThemeAction = act(async (fd) => activateTheme(await getPrincipal(), str(fd, "eventId") ?? "", num(fd, "version") ?? 0));
 
 export const faqAction = act(async (fd) => addFaq(await getPrincipal(), { eventId: str(fd, "eventId"), question: str(fd, "question"), answer: str(fd, "answer"), order: num(fd, "order") ?? 0 }));
 export const removeFaqAction = act(async (fd) => removeFaq(await getPrincipal(), { eventId: str(fd, "eventId"), id: str(fd, "id") }));
-export const sponsorAction = act(async (fd) => addSponsor(await getPrincipal(), {
-  eventId: str(fd, "eventId"), name: str(fd, "name"), url: str(fd, "url"), category: str(fd, "category"), cashAmount: num(fd, "cashAmount"), inKindNote: str(fd, "inKindNote"),
-}));
+export const sponsorAction = act(async (fd) => {
+  const p = await getPrincipal();
+  await addSponsor(p, {
+    eventId: str(fd, "eventId"), name: str(fd, "name"), url: str(fd, "url"), category: str(fd, "category"), cashAmount: num(fd, "cashAmount"), inKindNote: str(fd, "inKindNote"),
+    logoFileId: await uploadOne(p, fd, "logo", "image"),
+  });
+});
 export const removeSponsorAction = act(async (fd) => removeSponsor(await getPrincipal(), { eventId: str(fd, "eventId"), id: str(fd, "id") }));

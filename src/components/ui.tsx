@@ -21,7 +21,7 @@ export function PageShell({ eyebrow, title, actions, children, wide }: { eyebrow
 
 export function Panel({ title, children, className = "", actions }: { title?: string; children: ReactNode; className?: string; actions?: ReactNode }) {
   return (
-    <section className={`surface p-5 md:p-6 ${className}`}>
+    <section className={`surface min-w-0 p-5 md:p-6 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex items-center justify-between gap-3">
           {title && <h2 className="eyebrow">{title}</h2>}

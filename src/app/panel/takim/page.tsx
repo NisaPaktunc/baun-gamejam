@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- dosyalar yetki kontrollü API üzerinden gelir */
 import { Suspense } from "react";
 import Link from "next/link";
 import { getPrincipal, requireUserPage } from "@/lib/auth/current";
@@ -8,7 +9,7 @@ import { PixelAvatar } from "@/components/pixel-avatar";
 import { JamClock } from "@/components/jam-clock";
 import { Badge, Empty, PageShell, Panel, fmtDate, inputCls as input } from "@/components/ui";
 import { MiniForm } from "@/components/mini-form";
-import { devlogAction, finalizeAction, gameAction, moveTaskAction, taskAction, ticketAction, versionAction } from "./actions";
+import { devlogAction, finalizeAction, gameAction, moveTaskAction, taskAction, teamProfileAction, ticketAction, versionAction } from "./actions";
 
 export const metadata = { title: "Takım alanı" };
 
@@ -41,6 +42,12 @@ async function Workspace() {
           {jam && <div className="mt-5"><p className="mb-2 font-pixel text-xs text-muted">{closed ? "Teslim süresi doldu" : "Teslime kalan süre"}</p>{!closed && <JamClock to={jam.deadline.toISOString()} />}</div>}
         </section>
         <Panel title="Ekip" className="lg:col-span-5">
+          {(t.logoFileId || t.profile) && (
+            <div className="mb-4 flex items-center gap-3">
+              {t.logoFileId && <img src={`/api/files/${t.logoFileId}`} alt={`${t.name} logosu`} className="pixel-corners h-14 w-14 object-cover" />}
+              {t.profile && <p className="whitespace-pre-line text-sm text-muted">{t.profile}</p>}
+            </div>
+          )}
           <ul className="flex flex-wrap items-end gap-5">
             {t.members.map((m) => (
               <li key={m.userId} className="flex flex-col items-center">
@@ -50,6 +57,16 @@ async function Workspace() {
               </li>
             ))}
           </ul>
+          <details className="mt-4 border-t border-line pt-3">
+            <summary className="cursor-pointer font-pixel text-xs text-lavender">Takım profilini düzenle</summary>
+            <MiniForm action={teamProfileAction} submit="Profili kaydet" className="mt-3 space-y-2">
+              <input type="hidden" name="teamId" value={t.id} />
+              <input name="name" required minLength={2} maxLength={60} defaultValue={t.name} className={input} aria-label="Takım adı" />
+              <textarea name="profile" rows={2} maxLength={1000} defaultValue={t.profile ?? ""} placeholder="Takımı kısaca tanıtın" className={input} aria-label="Takım tanıtımı" />
+              <input name="repoUrl" type="url" defaultValue={t.repoUrl ?? ""} placeholder="https://github.com/…" className={input} aria-label="Takım GitHub deposu" />
+              <label className="block"><span className="eyebrow">Logo</span><input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className={input} /></label>
+            </MiniForm>
+          </details>
         </Panel>
 
         {/* Görev panosu */}
@@ -101,7 +118,18 @@ async function Workspace() {
             <label><span className="eyebrow">Kapak görseli</span><input name="cover" type="file" accept="image/png,image/jpeg,image/webp" className={input} /></label>
             <label><span className="eyebrow">GitHub deposu</span><input name="repoUrl" type="url" defaultValue={g?.repoUrl ?? ""} className={input} /></label>
             <label><span className="eyebrow">Tanıtım videosu</span><input name="videoUrl" type="url" defaultValue={g?.videoUrl ?? ""} className={input} /></label>
-            <label className="md:col-span-2"><span className="eyebrow">İndirme bağlantısı</span><input name="downloadUrl" type="url" defaultValue={g?.downloadUrl ?? ""} className={input} /></label>
+            <label className="md:col-span-2"><span className="eyebrow">İndirme bağlantısı</span><input name="downloadUrl" type="url" defaultValue={g?.downloadUrl ?? ""} className={input} /><span className="text-xs text-muted">{Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB)} MB üstündeki oyunlar için itch.io veya Drive bağlantısı ekleyin.</span></label>
+            <label className="md:col-span-2"><span className="eyebrow">Ekran görüntüleri (en fazla 10)</span><input name="screenshots" type="file" multiple accept="image/png,image/jpeg,image/webp" className={input} /></label>
+            {!!g?.screenshots.length && (
+              <fieldset className="md:col-span-2"><legend className="mb-1 text-xs text-muted">Kaldırmak istediğinizin işaretini kaldırın</legend>
+                <div className="flex flex-wrap gap-3">{g.screenshots.map((x, i) => (
+                  <label key={x.fileId} className="flex items-center gap-1.5"><input type="checkbox" name="keepShot" value={x.fileId} defaultChecked className="accent-lime" /><img src={`/api/files/${x.fileId}`} alt={`Ekran görüntüsü ${i + 1}`} className="h-12 w-20 object-cover" /></label>
+                ))}</div>
+              </fieldset>
+            )}
+            <fieldset className="grid gap-2 sm:grid-cols-2 md:col-span-2"><legend className="eyebrow mb-1">Emeği geçenler (oyun sayfasında görünür)</legend>
+              {t.members.map((m) => <label key={m.userId} className="text-sm">{m.user.fullName}<input name={`credit.${m.userId}`} maxLength={60} defaultValue={g?.credits.find((x) => x.userId === m.userId)?.role ?? ""} placeholder="ör. Seviye tasarımı" className={input} /></label>)}
+            </fieldset>
           </MiniForm>
         </Panel>
 
@@ -114,10 +142,9 @@ async function Workspace() {
                     <span className="font-pixel text-lg text-lime">v{v.version}</span>
                     <span className="text-sm text-muted">{fmtDate.format(v.submittedAt)}{v.isHtml5 && " · HTML5"}</span>
                     {g.finalVersionId === v.id ? <span className="ml-auto"><Badge tone="lime">Jüri sürümü</Badge></span> : !closed && (
-                      <form action={finalizeAction} className="ml-auto">
+                      <MiniForm action={finalizeAction} submit="Jüriye sun" ghost className="ml-auto">
                         <input type="hidden" name="gameId" value={g.id} /><input type="hidden" name="versionId" value={v.id} />
-                        <button className="font-pixel text-[0.65rem] uppercase text-muted hover:text-lime">Jüriye sun</button>
-                      </form>
+                      </MiniForm>
                     )}
                   </li>
                 ))}

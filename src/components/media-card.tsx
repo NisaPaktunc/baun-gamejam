@@ -1,9 +1,10 @@
+import { MediaView } from "@/components/media-view";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, fmtDate, inputCls } from "@/components/ui";
 import { commentAction, deletePostAction, likeAction, moderateAction, reportAction } from "@/app/galeri/actions";
 
 export type FeedItem = {
-  id: string; fileId: string; caption: string | null; visibility: string; status: string; createdAt: Date; event: string; album: string | null; author: string; mine: boolean; liked: boolean;
+  id: string; fileId: string; isVideo: boolean; caption: string | null; visibility: string; status: string; createdAt: Date; event: string; album: string | null; author: string; mine: boolean; liked: boolean;
   openReports: number; tagNames: string[]; _count: { likes: number; comments: number }; comments: { id: string; body: string; author: string }[];
 };
 
@@ -11,8 +12,7 @@ export type FeedItem = {
 export function MediaCard({ m, signedIn, moderator }: { m: FeedItem; signedIn: boolean; moderator?: boolean }) {
   return (
     <article className="surface overflow-hidden">
-      {/* eslint-disable-next-line @next/next/no-img-element -- yetki kontrollü dosya uç noktası */}
-      <img src={`/api/files/${m.fileId}`} alt={m.caption ?? "Etkinlik fotoğrafı"} loading="lazy" decoding="async" className={`aspect-[4/3] w-full object-cover ${m.status === "HIDDEN" ? "opacity-30" : ""}`} />
+      <MediaView fileId={m.fileId} isVideo={m.isVideo} alt={m.caption ?? "Etkinlik paylaşımı"} className={`aspect-[4/3] w-full object-cover ${m.status === "HIDDEN" ? "opacity-30" : ""}`} />
       <div className="space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>{m.author} · {fmtDate.format(m.createdAt)}</span>

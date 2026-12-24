@@ -51,7 +51,7 @@ async function List() {
     {!events.length ? <Empty>Yönettiğin bir etkinlik yok.</Empty> : (
     <ul className="grid gap-4 md:grid-cols-2">
       {events.map((e) => (
-        <li key={e.id}>
+        <li key={e.id} className="min-w-0">
           <Link href={`/panel/yonetim/${e.slug}`} className="group surface flex items-center gap-4 p-5 transition hover:-translate-y-0.5">
             <span className="font-pixel text-3xl text-ink/20">{e.year}</span>
             <div className="min-w-0 flex-1">

@@ -4,10 +4,10 @@ import { getPrincipal } from "@/lib/auth/current";
 import { eventForManage } from "@/modules/event/event.service";
 import { getResults } from "@/modules/jury/jury.service";
 import { eventGames } from "@/modules/jam/game.service";
-import { eventCertificates } from "@/modules/certificate/certificate.service";
+import { certificateTemplates, eventCertificates } from "@/modules/certificate/certificate.service";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, Panel, Table, fmtDay, inputCls } from "@/components/ui";
-import { certificatesAction } from "../actions";
+import { certificateTemplateAction, certificatesAction } from "../actions";
 import { awardAction, awardCategoryAction, publishAction, revokeAction } from "./actions";
 
 const CERT: Record<string, string> = { PARTICIPANT: "Katılım", AWARD: "Ödül", INSTRUCTOR: "Eğitmen", ASSISTANT_INSTRUCTOR: "Yardımcı eğitmen", JURY: "Jüri" };
@@ -15,7 +15,7 @@ const CERT: Record<string, string> = { PARTICIPANT: "Katılım", AWARD: "Ödül"
 async function Content({ params }: { params: Promise<{ slug: string }> }) {
   const p = await getPrincipal();
   const e = await eventForManage(p, (await params).slug);
-  const [res, games, certs] = await Promise.all([getResults(p, e.id), eventGames(p, e.id), eventCertificates(p, e.id)]);
+  const [res, games, certs, templates] = await Promise.all([getResults(p, e.id), eventGames(p, e.id), eventCertificates(p, e.id), certificateTemplates(p, e.id)]);
   const finals = games.filter((g) => g.finalVersionId);
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -64,6 +64,21 @@ async function Content({ params }: { params: Promise<{ slug: string }> }) {
                   <input type="hidden" name="certificateId" value={c.id} /><input name="reason" required minLength={5} placeholder="Gerekçe" className={`${inputCls} w-48!`} aria-label="Gerekçe" />
                 </MiniForm></details>)])} />
       </Panel>
+      {e.status !== "ARCHIVED" && (
+        <Panel title="Belge metinleri" className="lg:col-span-12">
+          <p className="mb-3 text-sm text-muted">Belgeler indirilirken bu metinle üretilir. <code>{"{{event}}"}</code> yerine etkinlik adı yazılır.</p>
+          <div className="grid gap-4 md:grid-cols-2">
+            {templates.map((t) => (
+              <MiniForm key={t.type} action={certificateTemplateAction} submit="Metni kaydet" ghost className="space-y-2">
+                <p className="eyebrow">{CERT[t.type]}</p>
+                <input type="hidden" name="eventId" value={e.id} /><input type="hidden" name="type" value={t.type} />
+                <input name="title" required minLength={3} maxLength={80} defaultValue={t.title} className={inputCls} aria-label={`${CERT[t.type]} belgesi başlığı`} />
+                <textarea name="body" required minLength={10} maxLength={500} rows={3} defaultValue={t.body} className={inputCls} aria-label={`${CERT[t.type]} belgesi metni`} />
+              </MiniForm>
+            ))}
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

@@ -36,18 +36,18 @@ async function Feed({ searchParams }: { searchParams: Promise<SP> }) {
           {ev && <Link href={`/galeri/duvar/${ev.slug}`} className="btn-ghost mt-3 w-full justify-center">Canlı duvarı aç ↗</Link>}
         </Panel>
         {compose.length > 0 ? (
-          <Panel title="Fotoğraf paylaş">
+          <Panel title="Fotoğraf veya video paylaş">
             <MiniForm action={postAction} submit="Paylaş" className="space-y-3">
               <select name="eventId" className={inputCls} aria-label="Etkinlik">{compose.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-              <input type="file" name="image" accept="image/png,image/jpeg,image/webp" required className={inputCls} aria-label="Görsel" />
+              <input type="file" name="image" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" required className={inputCls} aria-label="Görsel veya video" />
               <input name="caption" maxLength={1000} placeholder="Açıklama" className={inputCls} aria-label="Açıklama" />
               <select name="visibility" className={inputCls} aria-label="Görünürlük"><option value="EVENT">Yalnızca etkinlik üyeleri</option><option value="PUBLIC">Herkese açık</option></select>
               {compose[0].albums.length > 0 && <select name="albumId" className={inputCls} aria-label="Albüm"><option value="">Albüm yok</option>{compose.flatMap((c) => c.albums.map((a) => <option key={a.id} value={a.id}>{c.name} · {a.title}</option>))}</select>}
               {compose[0].teams.length > 0 && <fieldset><legend className="eyebrow mb-1">Takım etiketi</legend><div className="flex flex-wrap gap-2 text-sm">{compose[0].teams.map((t) => <label key={t.id} className="flex items-center gap-1"><input type="checkbox" name="tagTeamIds" value={t.id} className="accent-lime" />{t.name}</label>)}</div></fieldset>}
-              <p className="text-xs text-muted">PNG/JPEG/WebP, en fazla 10 MB. Dosya içeriği kontrol edilir; 3 şikâyet alan içerik otomatik gizlenir.</p>
+              <p className="text-xs text-muted">Fotoğraf (PNG, JPEG, WebP) veya kısa video (MP4, WebM), en fazla {Math.min(50, Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB))} MB. Fotoğraflardan konum bilgisi silinir; 3 şikâyet alan içerik otomatik gizlenir.</p>
             </MiniForm>
           </Panel>
-        ) : <Panel title="Paylaşım"><p className="text-sm text-muted">Fotoğraf paylaşmak için bir etkinliğin katılımcısı olarak <Link href="/giris" className="text-lime">giriş yap</Link>.</p></Panel>}
+        ) : <Panel title="Paylaşım"><p className="text-sm text-muted">Paylaşım yapmak için bir etkinliğin katılımcısı olarak <Link href="/giris" className="text-lime">giriş yap</Link>.</p></Panel>}
       </aside>
       <section className="lg:col-span-8">
         {!feed.items.length ? <Empty>Bu filtrede paylaşım yok.</Empty> : (

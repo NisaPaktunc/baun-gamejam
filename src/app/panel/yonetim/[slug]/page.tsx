@@ -29,6 +29,7 @@ async function Overview({ params }: { params: Promise<{ slug: string }> }) {
             ))}
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
+            <a className="btn-ghost" href={`/api/export/rapor-pdf?event=${e.id}`}>Rapor PDF</a>
             <a className="btn-ghost" href={`/api/export/rapor?event=${e.id}`}>Rapor CSV</a>
             <a className="btn-ghost" href={`/api/export/basvurular?event=${e.id}`}>Başvurular CSV</a>
             <a className="btn-ghost" href={`/api/export/hakedis?event=${e.id}`}>Hakediş CSV</a>

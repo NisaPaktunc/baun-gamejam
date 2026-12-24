@@ -61,7 +61,7 @@ async function Camp() {
                 </div>
                 {s.description && <p className="mt-2 text-sm">{s.description}</p>}
                 {s.materials.length > 0 && (
-                  <ul className="mt-3 flex flex-wrap gap-2">{s.materials.map((m) => <li key={m.id}>{m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer" className="pixel-corners inline-block bg-bg-2 px-3 py-1.5 text-sm hover:text-lime">{MAT[m.kind] ?? m.kind} · {m.title} ↗</a> : <span className="pixel-corners inline-block bg-bg-2 px-3 py-1.5 text-sm">{m.title}</span>}</li>)}</ul>
+                  <ul className="mt-3 flex flex-wrap gap-2">{s.materials.map((m) => <li key={m.id}>{m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer" className="pixel-corners inline-block bg-bg-2 px-3 py-1.5 text-sm hover:text-lime">{MAT[m.kind] ?? m.kind} · {m.title} ↗</a> : m.fileId ? <a href={`/api/files/${m.fileId}`} className="pixel-corners inline-block bg-bg-2 px-3 py-1.5 text-sm hover:text-lime">{MAT[m.kind] ?? m.kind} · {m.title} ↓</a> : <span className="pixel-corners inline-block bg-bg-2 px-3 py-1.5 text-sm">{m.title}</span>}</li>)}</ul>
                 )}
                 <details className="mt-3">
                   <summary className="cursor-pointer font-pixel text-xs text-lavender">Soru-cevap · {s.questions.length}</summary>
