@@ -4,12 +4,15 @@ import { eventForManage } from "@/modules/event/event.service";
 import { eventAnnouncements } from "@/modules/announce/announce.service";
 import { MiniForm } from "@/components/mini-form";
 import { Badge, Empty, Panel, ROLE_TR, fmtDate, inputCls } from "@/components/ui";
-import { announceAction } from "../actions";
+import { emailTemplates, outboxStatus } from "@/modules/notify/notify.service";
+import { announceAction, emailTemplateAction, resetTemplateAction, retryEmailsAction } from "../actions";
+
+const TPL_TR: Record<string, string> = { "application.received": "Başvuru alındı", "application.accepted": "Başvuru kabul edildi", "application.rejected": "Başvuru reddedildi", announcement: "Duyuru", "staff.invited": "Ekip daveti" };
 
 async function Announcements({ params }: { params: Promise<{ slug: string }> }) {
   const p = await getPrincipal();
   const e = await eventForManage(p, (await params).slug);
-  const list = await eventAnnouncements(p, e.id);
+  const [list, mail, templates] = await Promise.all([eventAnnouncements(p, e.id), outboxStatus(p, e.id), emailTemplates(p, e.id)]);
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       <Panel title="Yeni duyuru" className="lg:col-span-5">
@@ -40,6 +43,30 @@ async function Announcements({ params }: { params: Promise<{ slug: string }> }) 
           </article>
         ))}
       </section>
+      <Panel title="E-posta durumu" className="lg:col-span-5">
+        {!mail.configured && <p role="alert" className="pixel-corners mb-3 bg-danger/10 p-3 text-sm text-danger">E-posta sunucusu (SMTP_URL) tanımlı değil. E-postalar kaybolmaz, tanımlanana kadar sırada bekler.</p>}
+        <p className="text-sm"><Badge tone="lime">{mail.sent} gönderildi</Badge> <Badge tone="violet">{mail.pending} sırada</Badge> <Badge tone={mail.failed ? "danger" : "muted"}>{mail.failed} başarısız</Badge></p>
+        {mail.errors.length > 0 && <ul className="mt-3 space-y-1 text-xs text-muted">{mail.errors.map((x) => <li key={x.id}>{x.toEmail} · {TPL_TR[x.templateKey] ?? x.templateKey} · {x.attempts}. deneme: {x.lastError}</li>)}</ul>}
+        {mail.failed > 0 && <MiniForm action={retryEmailsAction} submit="Başarısızları yeniden gönder" ghost className="mt-3"><input type="hidden" name="eventId" value={e.id} /></MiniForm>}
+      </Panel>
+      <Panel title="E-posta şablonları" className="lg:col-span-7">
+        <ul className="divide-y divide-line">
+          {templates.map((t) => (
+            <li key={t.key} className="py-2">
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold">{TPL_TR[t.key] ?? t.key} {t.custom && <Badge tone="violet">Özelleştirildi</Badge>}</summary>
+                <MiniForm action={emailTemplateAction} submit="Şablonu kaydet" className="mt-3 space-y-2">
+                  <input type="hidden" name="eventId" value={e.id} /><input type="hidden" name="key" value={t.key} />
+                  <input name="subject" required defaultValue={t.subject} className={inputCls} aria-label="Konu" />
+                  <textarea name="body" required rows={6} defaultValue={t.body} className={inputCls} aria-label="Şablon metni" />
+                  <p className="text-xs text-muted">Kullanılabilir alanlar: {t.fields.map((f) => `{{${f}}}`).join(", ")}</p>
+                </MiniForm>
+                {t.custom && <MiniForm action={resetTemplateAction} submit="Varsayılana dön" ghost confirm="Özel metin silinsin mi?" className="mt-2"><input type="hidden" name="eventId" value={e.id} /><input type="hidden" name="key" value={t.key} /></MiniForm>}
+              </details>
+            </li>
+          ))}
+        </ul>
+      </Panel>
     </div>
   );
 }

@@ -13,6 +13,8 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
       SEED_DEMO_PASSWORD: ${{ secrets.SEED_DEMO_PASSWORD }}
+      # Dosyalar canlı sitenin okuduğu veritabanına yazılır; yerel diske yazılsa görev bitince kaybolur.
+      STORAGE_DRIVER: db
       APP_URL: https://example.invalid
       SESSION_SECRET: seed-only-not-used-at-runtime-000000
     steps:

@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
-import { useFormStatus } from "react-dom";
+import { createContext, useContext, type ReactNode } from "react";
 import type { ActionState } from "@/lib/action";
 import { BASES } from "@/modules/avatar/avatar.catalog";
 import { PixelAvatar } from "./pixel-avatar";
+import { useFormAction } from "./use-form-action";
 
 type Action = (s: ActionState, fd: FormData) => Promise<ActionState>;
 
@@ -23,17 +23,19 @@ export function AuthCard({ title, children, footer }: { title: string; children:
   );
 }
 
+const Pending = createContext(false);
+
 export function ActionForm({ action, children, success }: { action: Action; children: (s: ActionState) => ReactNode; success?: ReactNode }) {
-  const [state, formAction] = useActionState(action, null);
+  const { state, pending, formProps } = useFormAction(action);
   if (state?.ok && success) return <div role="status" className="pixel-corners border-l-4 border-lime bg-lime/10 p-4 text-ink">{success}</div>;
   return (
-    <form action={formAction} className="space-y-4" noValidate>
+    <form {...formProps} className="space-y-4" noValidate>
       {state?.error && (
         <p role="alert" className="pixel-corners border-l-4 border-danger bg-danger/10 p-3 text-sm text-danger">
           {state.error}
         </p>
       )}
-      {children(state)}
+      <Pending value={pending}>{children(state)}</Pending>
     </form>
   );
 }
@@ -68,7 +70,7 @@ export function Field({ name, label, state, type = "text", required = true, hint
 }
 
 export function Submit({ children }: { children: ReactNode }) {
-  const { pending } = useFormStatus();
+  const pending = useContext(Pending);
   return (
     <button type="submit" disabled={pending} aria-busy={pending}
       className="btn-primary w-full justify-center disabled:opacity-60">

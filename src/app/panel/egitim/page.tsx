@@ -18,7 +18,7 @@ async function Content() {
   const now = new Date();
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <section className="space-y-3 lg:col-span-7">
+      <section className="min-w-0 space-y-3 lg:col-span-7">
         <h2 className="eyebrow">Oturumlar</h2>
         {!sessions.length ? <Empty>Görevli olduğun bir eğitim yok.</Empty> : sessions.map((s) => (
           <Link key={s.id} href={`/panel/egitim/${s.id}`} className="group surface flex flex-wrap items-center gap-3 p-4 transition hover:-translate-y-0.5">

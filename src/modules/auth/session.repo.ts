@@ -26,5 +26,12 @@ export async function validateSession(token: string) {
 export const revokeSession = (token: string) =>
   db.session.updateMany({ where: { tokenHash: sha256(token), revokedAt: null }, data: { revokedAt: new Date() } });
 
+export const activeSessionCount = (userId: string) =>
+  db.session.count({ where: { userId, revokedAt: null, expiresAt: { gt: new Date() }, lastSeenAt: { gt: new Date(Date.now() - AUTH.sessionIdleMs) } } });
+
+/** Bu cihaz dışındaki tüm oturumları kapatır. */
+export const revokeOtherSessions = (userId: string, keepSessionId: string) =>
+  db.session.updateMany({ where: { userId, revokedAt: null, id: { not: keepSessionId } }, data: { revokedAt: new Date() } });
+
 export const revokeAllSessions = (userId: string, tx: Prisma.TransactionClient = db) =>
   tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });

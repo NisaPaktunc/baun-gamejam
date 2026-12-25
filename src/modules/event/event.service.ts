@@ -25,6 +25,9 @@ async function loadEditable(tx: Tx, eventId: string) {
   return e;
 }
 
+/** Diğer modüller için aynı kural: arşivlenmiş etkinliğin takım, tema, puan ve seçim kayıtları değiştirilemez. */
+export const assertEventWritable = (eventId: string) => loadEditable(db, eventId);
+
 export async function createEvent(p: Principal | null, input: unknown) {
   authorize(p, "event.create");
   const data = eventCreateSchema.parse(input);
@@ -121,10 +124,21 @@ export async function setPhases(p: Principal | null, input: unknown) {
   });
 }
 
+/** Tema/sponsor görseli: yükleyenin kendi görseli ya da etkinliğin önceki tema sürümünden taşınan görsel. */
+async function assertOwnImages(p: Principal, ids: (string | undefined)[], eventId: string) {
+  const files = [...new Set(ids.filter((x): x is string => !!x))];
+  if (!files.length) return;
+  const own = await db.fileObject.findMany({ where: { id: { in: files }, ownerId: p.id, visibility: "PUBLIC", mime: { startsWith: "image/" } }, select: { id: true } });
+  const missing = files.filter((f) => !own.some((o) => o.id === f));
+  for (const f of missing)
+    if (!(await db.eventTheme.findFirst({ where: { eventId, OR: [{ logoFileId: f }, { coverFileId: f }, { bgFileId: f }] }, select: { id: true } }))) throw new AppError("VALIDATION", "Görsel geçersiz.");
+}
+
 /** Her kayıt yeni bir tema sürümü oluşturur; eski sürümler değişmez (geçmiş temalar korunur). */
 export async function createThemeVersion(p: Principal | null, input: unknown, opts: { activate?: boolean } = {}) {
   const { eventId, ...t } = themeSchema.parse(input);
   authorize(p, "event.manage", eventId);
+  await assertOwnImages(p, [t.logoFileId, t.coverFileId, t.bgFileId], eventId);
   return db.$transaction(async (tx) => {
     await loadEditable(tx, eventId);
     const last = await tx.eventTheme.findFirst({ where: { eventId }, orderBy: { version: "desc" }, select: { version: true } });
@@ -156,6 +170,7 @@ export async function addFaq(p: Principal | null, input: unknown) {
 export async function addSponsor(p: Principal | null, input: unknown) {
   const { eventId, ...d } = sponsorSchema.parse(input);
   authorize(p, "event.manage", eventId);
+  await assertOwnImages(p, [d.logoFileId], eventId);
   return db.$transaction(async (tx) => {
     await loadEditable(tx, eventId);
     const s = await tx.sponsor.create({ data: { eventId, ...d } });
@@ -232,9 +247,9 @@ export async function eventConfig(p: Principal | null, eventId: string) {
   authorize(p, "event.manage", eventId);
   const [event, themes, faqs, sponsors, criteria, formFields, scored] = await Promise.all([
     db.event.findUniqueOrThrow({ where: { id: eventId }, select: { name: true, description: true, location: true, contact: true, rules: true } }),
-    db.eventTheme.findMany({ where: { eventId }, orderBy: { version: "desc" }, select: { version: true, isActive: true, primaryColor: true, secondaryColor: true, fontFamily: true, layout: true, createdAt: true } }),
+    db.eventTheme.findMany({ where: { eventId }, orderBy: { version: "desc" }, select: { version: true, isActive: true, primaryColor: true, secondaryColor: true, fontFamily: true, layout: true, logoFileId: true, coverFileId: true, bgFileId: true, createdAt: true } }),
     db.faqItem.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { id: true, question: true, answer: true } }),
-    db.sponsor.findMany({ where: { eventId }, orderBy: { name: "asc" }, select: { id: true, name: true, url: true, category: true, cashAmount: true, inKindNote: true } }),
+    db.sponsor.findMany({ where: { eventId }, orderBy: { name: "asc" }, select: { id: true, name: true, url: true, category: true, cashAmount: true, inKindNote: true, logoFileId: true } }),
     db.selectionCriterion.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { name: true, weight: true, maxScore: true } }),
     db.applicationFormField.findMany({ where: { eventId }, orderBy: { order: "asc" }, select: { id: true, key: true, label: true, type: true, required: true, options: true } }),
     db.applicationScore.count({ where: { criterion: { eventId } } }),

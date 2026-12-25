@@ -6,7 +6,7 @@ import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { toCsv } from "@/lib/csv";
 import { authorize, requireAuth, type Principal } from "@/lib/authz";
-import { parseSettings } from "@/modules/event/event.service";
+import { assertEventWritable, parseSettings } from "@/modules/event/event.service";
 import { enqueueEmail } from "@/modules/notify/outbox";
 import { applicationSchema, decisionSchema, guestApplicationSchema, listFilterSchema, scoreSchema } from "./application.schema";
 import { rateLimit } from "@/lib/rate-limit";
@@ -38,6 +38,32 @@ async function openApplicationEvent(tx: Pick<Tx, "event">, eventId: string) {
   return { event: e, settings: parseSettings(e.settings) };
 }
 
+type FormFieldRow = { key: string; label: string; type: string; required: boolean; options: unknown };
+
+/** Etkinliğe özel ek alanlar: zorunluluk ve seçenek kontrolü; tanımsız anahtarlar atılır. */
+function checkExtra(fields: FormFieldRow[], extra: Record<string, string> | undefined) {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    const v = extra?.[f.key]?.trim();
+    if (!v) {
+      if (f.required) throw new AppError("VALIDATION", `"${f.label}" alanı zorunlu.`);
+      continue;
+    }
+    if (f.type === "SELECT" && Array.isArray(f.options) && !f.options.includes(v)) throw new AppError("VALIDATION", `"${f.label}" için geçerli bir seçenek seçin.`);
+    if (f.type === "NUMBER" && Number.isNaN(Number(v.replace(",", ".")))) throw new AppError("VALIDATION", `"${f.label}" sayı olmalı.`);
+    if (f.type === "URL" && !/^https?:\/\/\S+$/.test(v)) throw new AppError("VALIDATION", `"${f.label}" http(s) bağlantısı olmalı.`);
+    out[f.key] = v;
+  }
+  return out;
+}
+
+/** Transkript: başvuranın kendi PDF'i olmalı ve etkinliğin boyut sınırını aşmamalı. */
+async function checkTranscript(tx: Tx, fileId: string, ownerId: string, maxMb: number) {
+  const file = await tx.fileObject.findFirst({ where: { id: fileId, ownerId, mime: "application/pdf" } });
+  if (!file) throw new AppError("VALIDATION", "Transkript dosyası geçersiz.");
+  if (file.size > maxMb * 1024 * 1024) throw new AppError("VALIDATION", "Transkript boyutu sınırı aşıyor.");
+}
+
 /** Başvuru: yalnızca doğrulanmış üniversite e-postası; dosya sahipliği ve boyutu; dinamik zorunlu alanlar. */
 export async function submitApplication(p: Principal | null, input: unknown) {
   requireAuth(p);
@@ -49,18 +75,14 @@ export async function submitApplication(p: Principal | null, input: unknown) {
       const domain = user.email.split("@")[1];
       if (!user.emailVerifiedAt || !settings.application.allowedEmailDomains.includes(domain))
         throw new AppError("FORBIDDEN", "Yalnızca doğrulanmış üniversite e-postası ile başvurulabilir.");
-      const file = await tx.fileObject.findFirst({ where: { id: data.transcriptFileId, ownerId: p.id, mime: "application/pdf" } });
-      if (!file) throw new AppError("VALIDATION", "Transkript dosyası geçersiz.");
-      if (file.size > settings.application.transcriptMaxMb * 1024 * 1024) throw new AppError("VALIDATION", "Transkript boyutu sınırı aşıyor.");
-      for (const f of event.formFields)
-        if (f.required && !data.extra?.[f.key]?.trim()) throw new AppError("VALIDATION", `"${f.label}" alanı zorunlu.`);
-      const extra = Object.fromEntries(Object.entries(data.extra ?? {}).filter(([k]) => event.formFields.some((f) => f.key === k)));
+      await checkTranscript(tx, data.transcriptFileId, p.id, settings.application.transcriptMaxMb);
+      const extra = checkExtra(event.formFields, data.extra);
 
       const app = await tx.application.create({
         data: { ...data, extra, email: user.email, userId: p.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
         select: { id: true, status: true },
       });
-      await enqueueEmail(user.email, "application.received", { name: data.fullName, event: event.name }, tx);
+      await enqueueEmail(user.email, "application.received", { name: data.fullName, event: event.name }, tx, event.id);
       await audit({ actorId: p.id, eventId: event.id, action: "application.submit", entity: "Application", entityId: app.id }, tx);
       return app;
     });
@@ -89,9 +111,7 @@ export async function submitGuestApplication(input: unknown, transcript: { name:
   try {
     return await db.$transaction(async (tx) => {
       const { event } = await openApplicationEvent(tx, data.eventId);
-      for (const f of event.formFields)
-        if (f.required && !data.extra?.[f.key]?.trim()) throw new AppError("VALIDATION", `"${f.label}" alanı zorunlu.`);
-      const extra = Object.fromEntries(Object.entries(data.extra ?? {}).filter(([k]) => event.formFields.some((f) => f.key === k)));
+      const extra = checkExtra(event.formFields, data.extra);
       // Önceki yıllarda şifresiz başvurmuş kişi aynı kayıtla yeniden başvurabilir.
       const userId = existing?.id ?? (await tx.user.create({ data: { email, fullName: data.fullName, roles: { create: { role: "APPLICANT" } } }, select: { id: true } })).id;
       const file = await tx.fileObject.create({ data: stored.record(userId), select: { id: true } });
@@ -99,7 +119,7 @@ export async function submitGuestApplication(input: unknown, transcript: { name:
         data: { ...data, extra, email, userId, transcriptFileId: file.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
         select: { id: true, status: true },
       });
-      await enqueueEmail(email, "application.received", { name: data.fullName, event: event.name }, tx);
+      await enqueueEmail(email, "application.received", { name: data.fullName, event: event.name }, tx, event.id);
       if (!existing) await audit({ actorId: userId, action: "user.register_guest", entity: "User", entityId: userId, ip: meta.ip }, tx);
       await audit({ actorId: userId, eventId: event.id, action: "application.submit_guest", entity: "Application", entityId: app.id }, tx);
       return { ...app, eventSlug: event.slug };
@@ -118,15 +138,14 @@ export async function updateMyApplication(p: Principal | null, applicationId: st
   return db.$transaction(async (tx) => {
     const app = await tx.application.findFirst({ where: { id: applicationId, userId: p.id } });
     if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
-    const { settings } = await openApplicationEvent(tx, app.eventId);
+    const { event, settings } = await openApplicationEvent(tx, app.eventId);
     if (!settings.application.allowUpdateUntilDeadline || app.status !== "SUBMITTED") throw new AppError("CONFLICT", "Başvuru artık güncellenemez.");
     if (data.eventId !== app.eventId) throw new AppError("VALIDATION", "Etkinlik değiştirilemez.");
-    const file = await tx.fileObject.findFirst({ where: { id: data.transcriptFileId, ownerId: p.id, mime: "application/pdf" } });
-    if (!file) throw new AppError("VALIDATION", "Transkript dosyası geçersiz.");
+    await checkTranscript(tx, data.transcriptFileId, p.id, settings.application.transcriptMaxMb);
     const { eventId: _e, ...rest } = data; // eslint-disable-line @typescript-eslint/no-unused-vars
     const r = await tx.application.updateMany({
       where: { id: app.id, version: app.version, status: "SUBMITTED" },
-      data: { ...rest, extra: rest.extra ?? undefined, gpa: new Prisma.Decimal(rest.gpa.toFixed(2)), version: { increment: 1 } },
+      data: { ...rest, extra: checkExtra(event.formFields, rest.extra), gpa: new Prisma.Decimal(rest.gpa.toFixed(2)), version: { increment: 1 } },
     });
     if (r.count !== 1) throw new AppError("CONFLICT", "Başvuru başka bir oturumda değişti, sayfayı yenileyin.");
   });
@@ -258,8 +277,9 @@ export async function computeRanking(p: Principal | null, eventId: string) {
  * E-posta outbox'a aynı transaction'da yazılır; gönderim hatası kabulü geri almaz (kabul testi 04).
  */
 async function acceptInTx(tx: Tx, appId: string, actorId: string | null, reason: string | null, manual: boolean) {
+  // Önce kilit, sonra okuma: durum ve kontenjan kilit altındaki güncel veriden değerlendirilir.
+  await tx.$queryRaw`SELECT e.id FROM "Event" e JOIN "Application" a ON a."eventId" = e.id WHERE a.id = ${appId} FOR UPDATE OF e`;
   const app = await tx.application.findUniqueOrThrow({ where: { id: appId }, include: { event: true } });
-  await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${app.eventId} FOR UPDATE`;
   if (["ACCEPTED", "WITHDRAWN"].includes(app.status)) throw new AppError("CONFLICT", "Başvuru bu duruma alınamaz.");
   const s = parseSettings(app.event.settings);
   const quota = app.category === "PROGRAMMER" ? s.quotas.programmer : s.quotas.designer;
@@ -273,28 +293,33 @@ async function acceptInTx(tx: Tx, appId: string, actorId: string | null, reason:
   const url = owner.passwordHash
     ? `${env.APP_URL}/panel/basvurularim`
     : `${env.APP_URL}/aktivasyon?token=${encodeURIComponent(await issueToken(app.userId, "ACTIVATION", tx))}`;
-  await enqueueEmail(app.email, "application.accepted", { name: app.fullName, event: app.event.name, deadline: deadline.toISOString(), url }, tx);
+  await enqueueEmail(app.email, "application.accepted", { name: app.fullName, event: app.event.name, deadline: fmtDeadline.format(deadline), url }, tx, app.eventId);
   await audit({ actorId, eventId: app.eventId, action: manual ? "application.accept_manual" : "application.accept", entity: "Application", entityId: appId, meta: reason ? { reason } : undefined }, tx);
 }
+
+const fmtDeadline = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 
 /** Gerekçeli manuel karar (kabul / yedek / ret). */
 export async function decide(p: Principal | null, input: unknown) {
   requireAuth(p);
   const d = decisionSchema.parse(input);
-  const app = await db.application.findUnique({ where: { id: d.applicationId }, select: { eventId: true, status: true, email: true, fullName: true } });
+  const app = await db.application.findUnique({ where: { id: d.applicationId }, select: { eventId: true, status: true, email: true, fullName: true, event: { select: { name: true } } } });
   if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
   authorize(p, "application.review", app.eventId);
+  await assertEventWritable(app.eventId);
   await db.$transaction(async (tx) => {
     if (d.decision === "ACCEPTED") return acceptInTx(tx, d.applicationId, p.id, d.reason, true);
     if (app.status === "ACCEPTED") throw new AppError("CONFLICT", "Kabul edilmiş başvuru için önce davet süreci tamamlanmalı.");
     await tx.application.update({ where: { id: d.applicationId }, data: { status: d.decision, isReserve: d.decision === "WAITLISTED", manualOverride: true, decisionNote: d.reason } });
-    if (d.decision === "REJECTED") await enqueueEmail(app.email, "application.rejected", { name: app.fullName }, tx);
+    if (d.decision === "REJECTED") await enqueueEmail(app.email, "application.rejected", { name: app.fullName, event: app.event.name }, tx, app.eventId);
     await audit({ actorId: p.id, eventId: app.eventId, action: `application.${d.decision.toLowerCase()}`, entity: "Application", entityId: d.applicationId, meta: { reason: d.reason } }, tx);
   });
 }
 
 /** Sıralamaya göre kontenjan kadar asil kabul edilir, kalanlar sıralı yedek listeye alınır. */
 export async function finalizeSelection(p: Principal | null, eventId: string) {
+  authorize(p, "application.review", eventId);
+  await assertEventWritable(eventId);
   const ranking = await computeRanking(p, eventId);
   const event = await db.event.findUniqueOrThrow({ where: { id: eventId } });
   const s = parseSettings(event.settings);
@@ -318,7 +343,12 @@ export async function finalizeSelection(p: Principal | null, eventId: string) {
   return result;
 }
 
+/** Kontenjan sonradan düşürülmüş olabilir: yer yoksa kimse çağrılmaz (ret/süre dolumu işlemi yine tamamlanır). */
 async function inviteNextReserve(tx: Tx, eventId: string, category: Category) {
+  await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
+  const s = parseSettings((await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { settings: true } })).settings);
+  const quota = category === "PROGRAMMER" ? s.quotas.programmer : s.quotas.designer;
+  if ((await tx.application.count({ where: { eventId, category, status: "ACCEPTED" } })) >= quota) return;
   const next = await tx.application.findFirst({
     where: { eventId, category, status: "WAITLISTED" },
     orderBy: [{ finalScore: { sort: "desc", nulls: "last" } }, { submittedAt: "asc" }],
@@ -389,7 +419,6 @@ export async function refreshGithub(p: Principal | null, applicationId: string, 
   return snap;
 }
 
-/** Başvuru formu bağlamı: açık mı, bölümler, dinamik alanlar ve kullanıcının mevcut başvurusu (yalnızca kendisi). */
 /** Başvuru sayfası bağlamı. Herkese açıktır: ziyaretçi formu görür; giriş yapmışsa kendi başvurusu da gelir. */
 export async function applicationFormContext(p: Principal | null, slug: string) {
   const e = await db.event.findUnique({

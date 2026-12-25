@@ -7,7 +7,8 @@ import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal } from "@/lib/auth/current";
 import { toSafeError } from "@/lib/errors";
 import { createQrCode, markAttendance, sendAttendanceWarnings } from "@/modules/training/attendance.service";
-import { addMaterial, answerQuestion } from "@/modules/training/training.service";
+import { uploadOne } from "@/modules/files/form-upload";
+import { addMaterial, answerQuestion, removeMaterial } from "@/modules/training/training.service";
 
 /** QR kodu üretir; kod yalnızca QR içinde taşınır, sunucuda özeti saklanır. */
 export async function qrAction(sessionId: string): Promise<{ dataUrl?: string; url?: string; expiresAt?: string; error?: string }> {
@@ -34,7 +35,12 @@ const act = (fn: (fd: FormData) => Promise<unknown>) => async (_: ActionState, f
 };
 const get = (fd: FormData, k: string) => (typeof fd.get(k) === "string" && fd.get(k) !== "" ? (fd.get(k) as string).trim() : undefined);
 
-export const materialAction = act(async (fd) => addMaterial(await getPrincipal(), { sessionId: get(fd, "sessionId"), title: get(fd, "title"), kind: get(fd, "kind"), url: get(fd, "url") }));
+export const materialAction = act(async (fd) => {
+  const p = await getPrincipal();
+  const url = get(fd, "url");
+  await addMaterial(p, { sessionId: get(fd, "sessionId"), title: get(fd, "title"), kind: get(fd, "kind"), url, fileId: url ? undefined : await uploadOne(p, fd, "file", "material") });
+});
+export const removeMaterialAction = act(async (fd) => removeMaterial(await getPrincipal(), z.string().cuid().parse(get(fd, "materialId"))));
 export const answerAction = act(async (fd) => answerQuestion(await getPrincipal(), { questionId: get(fd, "questionId"), answer: get(fd, "answer") }));
 export async function warningsAction(_: ActionState, fd: FormData): Promise<ActionState> {
   let n = 0;

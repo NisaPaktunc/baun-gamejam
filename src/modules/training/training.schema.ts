@@ -12,7 +12,10 @@ export const sessionCreateSchema = z.object({
   plannedMinutes: z.number().int().min(15).max(720),
   staff: staffSchema.default([]),
 });
-export const sessionUpdateSchema = sessionCreateSchema.omit({ eventId: true }).partial().extend({ sessionId: id });
+export const sessionUpdateSchema = sessionCreateSchema.omit({ eventId: true }).partial().extend({
+  sessionId: id,
+  staff: staffSchema.optional(), // varsayılan [] burada geçerli olsaydı görevli gönderilmeyen her güncelleme ekibi silerdi
+});
 
 export const materialSchema = z
   .object({
@@ -22,7 +25,7 @@ export const materialSchema = z
     fileId: id.optional(),
     url: z.string().url().max(500).refine((u) => u.startsWith("https://"), "https bağlantısı girin").optional(),
   })
-  .refine((m) => !!m.fileId !== !!m.url, "Dosya veya bağlantıdan yalnızca biri verilmeli");
+  .refine((m) => !!m.fileId !== !!m.url, "Bir bağlantı yazın ya da dosya seçin.");
 
 export const questionSchema = z.object({ sessionId: id, body: z.string().trim().min(3).max(2000) });
 export const answerSchema = z.object({ questionId: id, answer: z.string().trim().min(1).max(4000) });

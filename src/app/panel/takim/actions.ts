@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal } from "@/lib/auth/current";
-import { uploadFile } from "@/modules/files/files.service";
+import { all, str } from "@/lib/form";
+import { uploadAll, uploadOne } from "@/modules/files/form-upload";
+import { updateTeamProfile } from "@/modules/team/team.service";
 import { createTask, openTicket, postDevlog, updateTask } from "@/modules/jam/jam.service";
 import { finalizeVersion, saveGame, submitVersion } from "@/modules/jam/game.service";
 
@@ -27,12 +29,13 @@ export async function ticketAction(_: ActionState, fd: FormData) {
 export async function gameAction(_: ActionState, fd: FormData) {
   return done(await runAction(async () => {
     const p = await getPrincipal();
-    let coverFileId = s(fd, "existingCoverId");
-    const cover = fd.get("cover");
-    if (cover instanceof File && cover.size > 0) coverFileId = (await uploadFile(p, "image", { name: cover.name, data: Buffer.from(await cover.arrayBuffer()) })).id;
+    const teamId = s(fd, "teamId");
+    const coverFileId = (await uploadOne(p, fd, "cover", "image")) ?? s(fd, "existingCoverId");
+    const screenshotFileIds = [...all(fd, "keepShot"), ...(await uploadAll(p, fd, "screenshots", "image"))];
+    const credits = [...fd.keys()].filter((k) => k.startsWith("credit.")).flatMap((k) => { const role = str(fd, k); return role ? [{ userId: k.slice(7), role }] : []; });
     await saveGame(p, {
-      teamId: s(fd, "teamId"), title: s(fd, "title"), description: s(fd, "description"), genre: s(fd, "genre"), engine: s(fd, "engine"),
-      technologies: s(fd, "technologies"), playInstructions: s(fd, "playInstructions"), coverFileId,
+      teamId, title: s(fd, "title"), description: s(fd, "description"), genre: s(fd, "genre"), engine: s(fd, "engine"),
+      technologies: s(fd, "technologies"), playInstructions: s(fd, "playInstructions"), coverFileId, screenshotFileIds, credits,
       videoUrl: s(fd, "videoUrl"), repoUrl: s(fd, "repoUrl"), downloadUrl: s(fd, "downloadUrl"),
     });
   }));
@@ -40,12 +43,16 @@ export async function gameAction(_: ActionState, fd: FormData) {
 export async function versionAction(_: ActionState, fd: FormData) {
   return done(await runAction(async () => {
     const p = await getPrincipal();
-    const build = fd.get("build");
-    const buildFileId = build instanceof File && build.size > 0 ? (await uploadFile(p, "gamebuild", { name: build.name, data: Buffer.from(await build.arrayBuffer()) })).id : undefined;
+    const buildFileId = await uploadOne(p, fd, "build", "gamebuild");
     await submitVersion(p, { gameId: s(fd, "gameId"), buildFileId, isHtml5: fd.get("isHtml5") === "on", notes: s(fd, "notes") });
   }));
 }
-export async function finalizeAction(fd: FormData) {
-  await runAction(async () => { await finalizeVersion(await getPrincipal(), id.parse(s(fd, "gameId")), id.parse(s(fd, "versionId"))); });
-  revalidatePath("/panel/takim");
+export async function finalizeAction(_: ActionState, fd: FormData) {
+  return done(await runAction(async () => { await finalizeVersion(await getPrincipal(), id.parse(s(fd, "gameId")), id.parse(s(fd, "versionId"))); }));
+}
+export async function teamProfileAction(_: ActionState, fd: FormData) {
+  return done(await runAction(async () => {
+    const p = await getPrincipal();
+    await updateTeamProfile(p, { teamId: s(fd, "teamId"), name: s(fd, "name"), profile: str(fd, "profile") ?? null, repoUrl: str(fd, "repoUrl") ?? null, logoFileId: await uploadOne(p, fd, "logo", "image") });
+  }));
 }

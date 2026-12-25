@@ -27,8 +27,8 @@ export async function createPost(p: Principal | null, input: unknown) {
   const d = postSchema.parse(input);
   if (!inEvent(p, d.eventId)) throw new AppError("FORBIDDEN", "Bu etkinlikte paylaşım yapamazsınız.");
   await rateLimit(`media:${p.id}`, 30, 3600);
-  const f = await db.fileObject.findFirst({ where: { id: d.fileId, ownerId: p.id, visibility: "PUBLIC", mime: { startsWith: "image/" } } });
-  if (!f) throw new AppError("VALIDATION", "Görsel geçersiz.");
+  const f = await db.fileObject.findFirst({ where: { id: d.fileId, ownerId: p.id, visibility: "PUBLIC", OR: [{ mime: { startsWith: "image/" } }, { mime: { startsWith: "video/" } }] } });
+  if (!f) throw new AppError("VALIDATION", "Görsel veya video geçersiz.");
   if (d.albumId && !(await db.album.findFirst({ where: { id: d.albumId, eventId: d.eventId } }))) throw new AppError("VALIDATION", "Albüm bu etkinliğe ait değil.");
   const validUsers = await db.roleAssignment.findMany({ where: { eventId: d.eventId, userId: { in: d.tagUserIds } }, select: { userId: true }, distinct: ["userId"] });
   const validTeams = await db.team.findMany({ where: { eventId: d.eventId, id: { in: d.tagTeamIds } }, select: { id: true } });
@@ -131,12 +131,19 @@ export async function createAlbum(p: Principal | null, eventId: string, title: s
   return db.album.create({ data: { eventId, title: z.string().trim().min(2).max(100).parse(title) } });
 }
 
+/** Verilen dosyalardan video olanlar (oynatıcı mı görsel mi çizileceğini belirler). */
+export async function videoFileIds(fileIds: string[]) {
+  return new Set((await db.fileObject.findMany({ where: { id: { in: fileIds }, mime: { startsWith: "video/" } }, select: { id: true } })).map((f) => f.id));
+}
+
 /** Büyük ekran canlı paylaşım duvarı: yalnızca herkese açık ve görünür son paylaşımlar. */
 export async function liveWall(eventId: string, since?: Date) {
-  return db.mediaPost.findMany({
+  const posts = await db.mediaPost.findMany({
     where: { eventId, visibility: "PUBLIC", status: "VISIBLE", ...(since && { createdAt: { gt: since } }) },
     orderBy: { createdAt: "desc" }, take: 30, select: { id: true, fileId: true, caption: true, createdAt: true },
   });
+  const videos = await videoFileIds(posts.map((x) => x.fileId));
+  return posts.map((x) => ({ ...x, isVideo: videos.has(x.fileId) }));
 }
 
 /**
@@ -159,11 +166,13 @@ export async function mediaFeed(p: Principal | null, input: unknown) {
     db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } }),
     db.team.findMany({ where: { id: { in: teamIds } }, select: { id: true, name: true } }),
   ]);
+  const videos = await videoFileIds(items.map((i) => i.fileId));
   const first = (id: string) => users.find((u) => u.id === id)?.fullName.split(" ")[0] ?? "Katılımcı";
   return {
     nextCursor,
     items: items.map((i) => ({
       ...i,
+      isVideo: videos.has(i.fileId),
       event: events.find((e) => e.id === i.eventId)?.name ?? "",
       album: albums.find((a) => a.id === i.id)?.album?.title ?? null,
       author: first(i.authorId),

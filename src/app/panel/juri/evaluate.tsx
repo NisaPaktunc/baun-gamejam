@@ -1,14 +1,14 @@
 "use client";
-import { useActionState } from "react";
+import { useFormAction } from "@/components/use-form-action";
 import { evaluateAction } from "./actions";
 
 type C = { id: string; name: string; weight: number; minScore: number; maxScore: number };
 
 export function EvaluateForm({ gameId, criteria, scores, feedback, locked }: { gameId: string; criteria: C[]; scores: Record<string, number>; feedback: string; locked: boolean }) {
-  const [state, action, pending] = useActionState(evaluateAction, null);
+  const { state, pending, formProps } = useFormAction(evaluateAction);
   const disabled = locked || pending;
   return (
-    <form action={action} className="space-y-3">
+    <form {...formProps} className="space-y-3">
       <input type="hidden" name="gameId" value={gameId} />
       {criteria.map((c) => (
         <label key={c.id} className="grid items-center gap-2 sm:grid-cols-[1fr_auto]">

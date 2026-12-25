@@ -106,6 +106,14 @@ async function Content({ params }: { params: Promise<{ slug: string }> }) {
             <label className="block"><span className="eyebrow">İkincil renk</span><input type="color" name="secondaryColor" defaultValue={active?.secondaryColor ?? "#c4f542"} className="h-11 w-full cursor-pointer bg-bg-2" /></label>
             <label className="block"><span className="eyebrow">Yazı tipi</span><select name="fontFamily" defaultValue={active?.fontFamily ?? "Inter"} className={inputCls}>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
           </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([["logo", "Logo", active?.logoFileId], ["cover", "Kapak görseli", active?.coverFileId], ["bg", "Arka plan", active?.bgFileId]] as const).map(([k, label, current]) => (
+              <div key={k}>
+                <label className="block"><span className="eyebrow">{label}</span><input type="file" name={k} accept="image/png,image/jpeg,image/webp" className={inputCls} /></label>
+                {current && <><input type="hidden" name={`${k}.current`} value={current} /><label className="mt-1 flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" name={`${k}.remove`} className="accent-lime" /> Şu anki görseli kaldır</label></>}
+              </div>
+            ))}
+          </div>
           <fieldset><legend className="eyebrow mb-1">Sayfa bölümleri</legend>
             <div className="flex flex-wrap gap-3">{SECTIONS.map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="sections" value={k} defaultChecked={activeLayout.sections.includes(k)} className="accent-lime" />{l}</label>)}</div>
           </fieldset>
@@ -191,6 +199,7 @@ async function Content({ params }: { params: Promise<{ slug: string }> }) {
             <input name="url" type="url" placeholder="https://…" className={inputCls} aria-label="Web adresi" />
             <input name="cashAmount" type="number" min={0} step="0.01" placeholder="Nakdi katkı (₺)" className={inputCls} aria-label="Nakdi katkı" />
             <input name="inKindNote" placeholder="Ayni katkı notu" className={`${inputCls} sm:col-span-2`} aria-label="Ayni katkı" />
+            <label className="sm:col-span-3"><span className="eyebrow">Logo</span><input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className={inputCls} /></label>
           </MiniForm>
         )}
       </Panel>

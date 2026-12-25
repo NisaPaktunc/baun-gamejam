@@ -61,7 +61,7 @@ Server action'lar yalnızca POST ile çağrılır ve Next.js `Origin` ↔ `Host`
 
 ## Dosya güvenliği
 
-İçerik imzası (magic bytes) ile tür doğrulama, uzantıya güvenilmez; JavaScript/otomatik eylem içeren PDF reddi; boyut ve kullanıcı kotası; rastgele depolama anahtarı ve path traversal koruması; özel dosyalar `attachment` + `CSP: sandbox` ile ve yalnızca yetkiliye.
+İçerik imzası (magic bytes) ile tür doğrulama, uzantıya güvenilmez; JavaScript, program başlatma veya gömülü dosya içeren PDF reddi (gizlenmiş ad ve sıkıştırılmış nesneler dahil); görseller yeniden kodlanır (EXIF/konum silinir); zip açılmış boyut ve dosya sayısı sınırı; boyut ve kullanıcı kotası; rastgele depolama anahtarı ve path traversal koruması; özel dosyalar `attachment` + `CSP: sandbox` ile ve yalnızca yetkiliye.
 
 ## Kişisel veri
 

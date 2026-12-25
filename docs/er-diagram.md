@@ -168,6 +168,11 @@ erDiagram
     Int grade
     Decimal gpa
     Category category
+    Boolean flexibleRole
+    SkillLevel skillLevel "nullable"
+    String primaryArchetype "nullable"
+    String secondaryArchetype "nullable"
+    DateTime teamFitConsentAt "nullable"
     String transcriptFileId FK
     String githubUrl "nullable"
     String portfolioUrl "nullable"
@@ -223,6 +228,7 @@ erDiagram
   }
   EmailOutbox {
     String id PK
+    String eventId FK "nullable"
     String toEmail
     String templateKey
     Json payload
@@ -419,6 +425,7 @@ erDiagram
     String eventId FK
     String seed
     Json snapshot
+    Json insights "nullable"
     Boolean applied
     String reason "nullable"
     String createdById FK
@@ -677,5 +684,42 @@ erDiagram
     String key PK
     Int count
     DateTime resetAt
+  }
+  User ||--o{ Avatar : "user"
+  Avatar {
+    String userId PK
+    String name
+    String base
+    String skin
+    String hair
+    String hairColor
+    String eyes
+    String brows
+    String top
+    String topColor
+    String bottom
+    String bottomColor
+    String shoes
+    String accessory
+    String accessoryColor
+    DateTime updatedAt
+  }
+  CosmeticUnlock {
+    String itemKey PK
+    Int requiredLevel
+  }
+  ProgressionConfig {
+    Int id PK
+    Int xpPerAttendance
+    Int xpPerTeam
+    Int xpPerGame
+    Int xpPerCertificate
+    Int_list levelThresholds
+    Json titles
+  }
+  StoredBlob {
+    String key PK
+    Bytes data
+    DateTime createdAt
   }
 ```

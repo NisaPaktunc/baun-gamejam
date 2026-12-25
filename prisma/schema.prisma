@@ -453,6 +453,8 @@ enum OutboxStatus {
 /// E-posta kuyruğu: iş kaydı ile aynı transaction'da yazılır, worker gönderir ve yeniden dener.
 model EmailOutbox {
   id          String       @id @default(cuid())
+  /// Etkinliğe ait e-postalarda o etkinliğin şablonu kullanılır ve durum organizatöre gösterilir.
+  eventId     String?
   toEmail     String
   templateKey String
   payload     Json
@@ -464,6 +466,7 @@ model EmailOutbox {
   createdAt   DateTime     @default(now())
 
   @@index([status, sendAfter])
+  @@index([eventId, createdAt])
 }
 
 model EmailTemplate {

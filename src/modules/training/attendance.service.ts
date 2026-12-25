@@ -92,7 +92,7 @@ export async function sendAttendanceWarnings(p: Principal | null, eventId: strin
   }
   await db.$transaction(async (tx) => {
     for (const b of below)
-      await notifyUsers(tx, [b.userId], { type: "attendance.warning", title: "Devam uyarısı", body: `Devam oranınız %${b.rate}. ${b.meets ? "Eşiğe yaklaşıyorsunuz." : "Devam koşulunu şu an karşılamıyorsunuz."}`, link: "/yoklama" });
+      await notifyUsers(tx, [b.userId], { type: "attendance.warning", title: "Devam uyarısı", body: `Devam oranınız %${b.rate}. ${b.meets ? "Eşiğe yaklaşıyorsunuz." : "Devam koşulunu şu an karşılamıyorsunuz."}`, link: "/panel/kamp" });
   });
   return below;
 }

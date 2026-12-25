@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { videoFileIds } from "@/modules/media/media.service";
 
 /**
  * Arşiv: yalnızca ARCHIVED etkinlikler; etkinliğin kendi (aktif) tema sürümüyle.
@@ -25,10 +26,12 @@ export async function getArchive(slug: string) {
     },
   });
   if (!e || e.status !== "ARCHIVED") throw new AppError("NOT_FOUND", "Arşiv kaydı bulunamadı.");
+  const videos = await videoFileIds(e.mediaPosts.map((m) => m.fileId));
   const people = (role: string) => e.roles.filter((r) => r.role === role).map((r) => r.user.fullName);
   const { roles: _r, _count, ...rest } = e; // eslint-disable-line @typescript-eslint/no-unused-vars
   return {
     ...rest,
+    mediaPosts: e.mediaPosts.map((m) => ({ ...m, isVideo: videos.has(m.fileId) })),
     theme: e.themes[0] ?? null,
     teams: e.teams.map((t) => ({ name: t.name, members: t.members.map((m) => m.user.fullName) })),
     organizers: people("ORGANIZER"), instructors: people("INSTRUCTOR"), assistants: people("ASSISTANT_INSTRUCTOR"), jury: people("JURY"),

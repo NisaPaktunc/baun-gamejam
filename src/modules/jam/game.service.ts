@@ -7,7 +7,8 @@ import { audit } from "@/lib/audit";
 import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
 import { assertTeamAccess } from "@/modules/team/team.service";
 import { jamDeadline } from "./jam.service";
-import { playUrl } from "@/modules/play/play";
+import { assertPlayableBuild, playUrl } from "@/modules/play/play";
+import { storage } from "@/modules/files/storage";
 
 const id = z.string().cuid();
 const https = z.string().url().max(500).refine((u) => u.startsWith("https://"), "https bağlantısı girin");
@@ -21,11 +22,12 @@ const gameSchema = z.object({
   technologies: z.string().trim().max(300).optional(),
   playInstructions: z.string().trim().max(3000).optional(),
   coverFileId: id.optional(),
-  screenshotFileIds: z.array(id).max(10).default([]),
+  /** Verilmezse mevcut ekran görüntüleri/emek kayıtları korunur. */
+  screenshotFileIds: z.array(id).max(10).optional(),
   videoUrl: https.optional(),
   repoUrl: https.optional(),
   downloadUrl: https.optional(),
-  credits: z.array(z.object({ userId: id, role: z.string().trim().min(2).max(60) })).max(10).default([]),
+  credits: z.array(z.object({ userId: id, role: z.string().trim().min(2).max(60) })).max(10).optional(),
 });
 
 /** Son tarih kontrolü: süre bitince yalnızca organizatör (denetim kaydıyla) değişiklik yapabilir (kabul testi 13). */
@@ -45,20 +47,27 @@ export async function saveGame(p: Principal | null, input: unknown) {
   const { teamId, screenshotFileIds, credits, ...d } = gameSchema.parse(input);
   const { team } = await assertTeamAccess(p, teamId, true);
   const privileged = await assertOpen(p!, team.eventId);
-  const files = [d.coverFileId, ...screenshotFileIds].filter(Boolean) as string[];
-  if (files.length && (await db.fileObject.count({ where: { id: { in: files }, ownerId: p!.id, visibility: "PUBLIC" } })) !== new Set(files).size)
+  // Görsel ya kaydeden kişinindir ya da bir takım arkadaşı tarafından bu oyuna zaten eklenmiştir.
+  const prev = await db.game.findUnique({ where: { teamId }, select: { coverFileId: true, screenshots: { select: { fileId: true } } } });
+  const attached = new Set([prev?.coverFileId, ...(prev?.screenshots.map((s) => s.fileId) ?? [])]);
+  const files = [...new Set([d.coverFileId, ...(screenshotFileIds ?? [])].filter((x): x is string => !!x && !attached.has(x)))];
+  if (files.length && (await db.fileObject.count({ where: { id: { in: files }, ownerId: p!.id, visibility: "PUBLIC", mime: { startsWith: "image/" } } })) !== files.length)
     throw new AppError("VALIDATION", "Görsel dosyaları geçersiz.");
   const memberIds = new Set((await db.teamMember.findMany({ where: { teamId }, select: { userId: true } })).map((m) => m.userId));
-  if (credits.some((c) => !memberIds.has(c.userId))) throw new AppError("VALIDATION", "Emeği geçenler takım üyesi olmalı.");
+  if (credits?.some((c) => !memberIds.has(c.userId))) throw new AppError("VALIDATION", "Emeği geçenler takım üyesi olmalı.");
   return db.$transaction(async (tx) => {
     const existing = await tx.game.findUnique({ where: { teamId } });
     const game = existing
-      ? await tx.game.update({ where: { id: existing.id }, data: d })
+      ? await tx.game.update({ where: { id: existing.id }, data: { ...d, ...Object.fromEntries((["technologies", "playInstructions", "videoUrl", "repoUrl", "downloadUrl"] as const).map((k) => [k, d[k] ?? null])) } })
       : await tx.game.create({ data: { ...d, teamId, eventId: team.eventId, slug: `${slugify(d.title)}-${randomBytes(3).toString("hex")}` } });
-    await tx.gameScreenshot.deleteMany({ where: { gameId: game.id } });
-    await tx.gameScreenshot.createMany({ data: screenshotFileIds.map((fileId, order) => ({ gameId: game.id, fileId, order })) });
-    await tx.gameCredit.deleteMany({ where: { gameId: game.id } });
-    await tx.gameCredit.createMany({ data: credits.map((c) => ({ gameId: game.id, ...c })) });
+    if (screenshotFileIds) {
+      await tx.gameScreenshot.deleteMany({ where: { gameId: game.id } });
+      await tx.gameScreenshot.createMany({ data: [...new Set(screenshotFileIds)].map((fileId, order) => ({ gameId: game.id, fileId, order })) });
+    }
+    if (credits) {
+      await tx.gameCredit.deleteMany({ where: { gameId: game.id } });
+      await tx.gameCredit.createMany({ data: credits.map((c) => ({ gameId: game.id, ...c })) });
+    }
     await audit({ actorId: p!.id, eventId: team.eventId, action: privileged ? "game.save_privileged" : "game.save", entity: "Game", entityId: game.id }, tx);
     return game;
   });
@@ -73,7 +82,12 @@ export async function submitVersion(p: Principal | null, input: unknown) {
   if (!g) throw new AppError("NOT_FOUND", "Oyun bulunamadı.");
   await assertTeamAccess(p, g.teamId, true);
   await assertOpen(p!, g.eventId);
-  if (d.buildFileId && !(await db.fileObject.findFirst({ where: { id: d.buildFileId, ownerId: p!.id } }))) throw new AppError("VALIDATION", "Oyun dosyası geçersiz.");
+  const build = d.buildFileId ? await db.fileObject.findFirst({ where: { id: d.buildFileId, ownerId: p!.id, mime: "application/zip" } }) : null;
+  if (d.buildFileId && !build) throw new AppError("VALIDATION", "Oyun dosyası geçersiz.");
+  if (d.isHtml5) {
+    if (!build) throw new AppError("VALIDATION", "Tarayıcıda oynatmak için .zip paketini yükleyin.");
+    assertPlayableBuild(await storage.get(build.storageKey));
+  }
   if (!d.buildFileId && !g.downloadUrl) throw new AppError("VALIDATION", "Oyun dosyası veya indirme bağlantısı gerekli.");
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -138,6 +152,8 @@ export async function getGamePage(p: Principal | null, slug: string) {
   return {
     ...g,
     credits: g.credits.map((c) => ({ role: c.role, name: names.find((n) => n.id === c.userId)?.fullName ?? "" })),
+    // Tarayıcıda oynanmayan paket indirilebilir; yetkiyi /api/files ayrıca kontrol eder.
+    buildFileId: g.finalVersion?.buildFileId ?? null,
     playUrl: g.finalVersion?.isHtml5 && g.finalVersion.buildFileId ? playUrl(g.finalVersion.id) : null,
   };
 }

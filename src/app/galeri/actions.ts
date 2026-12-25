@@ -19,7 +19,7 @@ const act = (fn: (fd: FormData) => Promise<unknown>) => async (_: ActionState, f
 export const postAction = act(async (fd) => {
   const p = await getPrincipal();
   const f = fd.get("image");
-  if (!(f instanceof File) || f.size === 0) throw new AppError("VALIDATION", "Bir görsel seçin.");
+  if (!(f instanceof File) || f.size === 0) throw new AppError("VALIDATION", "Bir fotoğraf veya video seçin.");
   const file = await uploadFile(p, "media", { name: f.name, data: Buffer.from(await f.arrayBuffer()) });
   await createPost(p, { eventId: str(fd, "eventId"), fileId: file.id, caption: str(fd, "caption"), visibility: str(fd, "visibility"), albumId: str(fd, "albumId"), tagTeamIds: all(fd, "tagTeamIds") });
 });

@@ -7,14 +7,14 @@ import { MiniForm } from "@/components/mini-form";
 import { Badge, Empty, Panel, STATUS_TR, inputCls } from "@/components/ui";
 import { githubAction, decideAction, finalizeAction, scoreAction } from "../actions";
 
-type SP = { durum?: string; kategori?: string; q?: string; sirala?: string; sayfa?: string };
+type SP = { durum?: string; kategori?: string; sinif?: string; q?: string; sirala?: string; sayfa?: string };
 
 async function Applications({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<SP> }) {
   const p = await getPrincipal();
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const e = await eventForManage(p, slug);
   const list = await listApplications(p, {
-    eventId: e.id, status: sp.durum || undefined, category: sp.kategori || undefined, q: sp.q || undefined,
+    eventId: e.id, status: sp.durum || undefined, category: sp.kategori || undefined, grade: sp.sinif || undefined, q: sp.q || undefined,
     sort: sp.sirala === "puan" ? "finalScore" : sp.sirala === "gno" ? "gpa" : "submittedAt", page: sp.sayfa || 1, pageSize: 20,
   });
   const rc = await reviewContext(p, e.id, list.items.map((i) => i.id));
@@ -31,6 +31,9 @@ async function Applications({ params, searchParams }: { params: Promise<{ slug: 
           </select>
           <select name="kategori" defaultValue={sp.kategori ?? ""} aria-label="Kategori" className={`${inputCls} w-auto!`}>
             <option value="">Tüm kategoriler</option><option value="PROGRAMMER">Yazılımcı</option><option value="DESIGNER">Tasarımcı</option>
+          </select>
+          <select name="sinif" defaultValue={sp.sinif ?? ""} aria-label="Sınıf" className={`${inputCls} w-auto!`}>
+            <option value="">Tüm sınıflar</option>{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{g}. sınıf</option>)}
           </select>
           <select name="sirala" defaultValue={sp.sirala ?? ""} aria-label="Sırala" className={`${inputCls} w-auto!`}>
             <option value="">Yeni gelen</option><option value="puan">Puan</option><option value="gno">GNO</option>

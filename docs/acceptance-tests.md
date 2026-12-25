@@ -20,7 +20,7 @@
 | 16 | Onaylı hakediş korunur | `training.test.ts` › tarife değişince korunur |
 | 17 | Süre düzeltmesi denetlenir | `training.test.ts` › düzeltme kaydı |
 | 18 | Başka kişinin ücreti okunamaz | `training.test.ts` › başkasının ücreti |
-| 19 | Zararlı/izinsiz dosya reddedilir | `application.test.ts` › PDF olmayan dosya, `unit/application-logic.test.ts` › zararlı PDF |
+| 19 | Zararlı/izinsiz dosya reddedilir | `application.test.ts` › PDF olmayan dosya, `unit/files.test.ts` › PDF güvenlik taraması ve HTML5 paketi |
 | 20 | Yeni görsel tema eskiyi etkilemez | `event.test.ts` › ayarlar kopyalanır; yeni etkinliğin teması eskisini etkilemez |
 | 21 | GitHub kesintisinde sistem çalışır | `unit/application-logic.test.ts` › GitHub kesintisi |
 | 22 | İptal edilen belge geçersizdir | `community.test.ts` › sertifika |

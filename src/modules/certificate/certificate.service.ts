@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { z } from "zod";
 import { PDFDocument, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
@@ -8,9 +7,10 @@ import type { CertificateType } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
+import { fitSize, loadFonts, wrapText } from "@/lib/pdf";
 import { audit } from "@/lib/audit";
 import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
-import { parseSettings } from "@/modules/event/event.service";
+import { assertEventWritable, parseSettings } from "@/modules/event/event.service";
 import { attendanceSummary } from "@/modules/training/attendance.service";
 
 /** Tahmin edilemez, okunabilir seri no (karışan karakterler yok). */
@@ -85,10 +85,8 @@ export async function myCertificates(p: Principal | null) {
   return db.certificate.findMany({ where: { userId: p.id }, orderBy: { issuedAt: "desc" }, include: { event: { select: { name: true, year: true } } } });
 }
 
+const DEFAULT_BODY = "{{event}} etkinliğine katkılarından dolayı bu belgeyi almaya hak kazanmıştır.";
 const TYPE_TR: Record<CertificateType, string> = { PARTICIPANT: "Katılım Belgesi", INSTRUCTOR: "Eğitmen Teşekkür Belgesi", ASSISTANT_INSTRUCTOR: "Yardımcı Eğitmen Teşekkür Belgesi", JURY: "Jüri Teşekkür Belgesi", AWARD: "Başarı Belgesi" };
-
-let fonts: Promise<[Buffer, Buffer]> | undefined;
-const loadFonts = () => (fonts ??= Promise.all(["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"].map((f) => readFile(path.join(process.cwd(), "assets/fonts", f)))) as Promise<[Buffer, Buffer]>);
 
 /** Belge PDF'i: etkinlik şablonu (varsa) + doğrulama QR kodu. Sahibi veya organizatör indirebilir; iptal edilmiş belge üretilmez. */
 export async function certificatePdf(p: Principal | null, certificateId: string) {
@@ -101,7 +99,7 @@ export async function certificatePdf(p: Principal | null, certificateId: string)
   return renderPdf({
     title: tpl?.title ?? TYPE_TR[c.type],
     name: c.user.fullName,
-    body: (tpl?.body ?? "{{event}} etkinliğine katkılarından dolayı bu belgeyi almaya hak kazanmıştır.").replace(/\{\{event\}\}/g, `${c.event.name} (${c.event.year})`) + (c.detail ? `\n${c.detail}` : ""),
+    body: (tpl?.body ?? DEFAULT_BODY).replace(/\{\{event\}\}/g, `${c.event.name} (${c.event.year})`) + (c.detail ? `\n${c.detail}` : ""),
     serial: c.serial,
     color: theme?.primaryColor ?? "#4f46e5",
     verifyUrl: `${env.APP_URL}/belge-dogrula/${c.serial}`,
@@ -119,9 +117,9 @@ export async function renderPdf(d: { title: string; name: string; body: string; 
   page.drawRectangle({ x: 20, y: 20, width: 802, height: 555, borderColor: color, borderWidth: 6 });
   const center = (text: string, y: number, size: number, font = f) => page.drawText(text, { x: (842 - font.widthOfTextAtSize(text, size)) / 2, y, size, font, color: rgb(0.1, 0.1, 0.15) });
   center("Balıkesir Üniversitesi · Oyun Geliştirme Kampı ve Game Jam", 520, 14);
-  center(d.title, 450, 34, fb);
-  center(d.name, 370, 28, fb);
-  d.body.split("\n").forEach((line, i) => center(line.slice(0, 110), 320 - i * 22, 14));
+  center(d.title, 450, fitSize(d.title, fb, 34, 720), fb);
+  center(d.name, 370, fitSize(d.name, fb, 28, 720), fb);
+  wrapText(d.body, f, 14, 640).slice(0, 8).forEach((line, i) => center(line, 320 - i * 22, 14));
   const qr = await doc.embedPng(await QRCode.toBuffer(d.verifyUrl, { margin: 1, width: 240 }));
   page.drawImage(qr, { x: 700, y: 45, width: 100, height: 100 });
   page.drawText(`Belge No: ${d.serial}`, { x: 50, y: 60, size: 11, font: f });
@@ -137,5 +135,33 @@ export async function eventCertificates(p: Principal | null, eventId: string) {
   return db.certificate.findMany({
     where: { eventId }, orderBy: [{ type: "asc" }, { issuedAt: "desc" }],
     select: { id: true, type: true, serial: true, detail: true, issuedAt: true, revokedAt: true, revokeReason: true, user: { select: { fullName: true } } },
+  });
+}
+
+/** Etkinliğin belge metinleri; özelleştirilmemişse varsayılan döner. */
+export async function certificateTemplates(p: Principal | null, eventId: string) {
+  authorize(p, "event.manage", eventId);
+  const rows = await db.certificateTemplate.findMany({ where: { eventId } });
+  return (Object.keys(TYPE_TR) as CertificateType[]).map((type) => {
+    const own = rows.find((r) => r.type === type);
+    return { type, label: TYPE_TR[type], title: own?.title ?? TYPE_TR[type], body: own?.body ?? DEFAULT_BODY };
+  });
+}
+
+const templateSchema = z.object({
+  eventId: z.string().cuid(),
+  type: z.enum(["PARTICIPANT", "INSTRUCTOR", "ASSISTANT_INSTRUCTOR", "JURY", "AWARD"]),
+  title: z.string().trim().min(3).max(80),
+  body: z.string().trim().min(10).max(500),
+});
+
+/** Metin, indirilen tüm PDF'lere uygulanır; seri no ve doğrulama kaydı değişmez. */
+export async function saveCertificateTemplate(p: Principal | null, input: unknown) {
+  const { eventId, type, ...d } = templateSchema.parse(input);
+  authorize(p, "event.manage", eventId);
+  await assertEventWritable(eventId);
+  await db.$transaction(async (tx) => {
+    await tx.certificateTemplate.upsert({ where: { eventId_type: { eventId, type } }, create: { eventId, type, ...d }, update: d });
+    await audit({ actorId: p.id, eventId, action: "certificate.template", entity: "CertificateTemplate", entityId: type }, tx);
   });
 }

@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- dosyalar yetki kontrollü API üzerinden gelir */
 import { notFound } from "next/navigation";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { db } from "@/lib/db";
 import { getEventPage } from "@/modules/event/event.service";
 import { getArchive } from "@/modules/archive/archive.service";
 import { getResults } from "@/modules/jury/jury.service";
+import { MediaView } from "@/components/media-view";
 import { Countdown } from "@/components/countdown";
 import { SiteHeader, fmtDay } from "@/components/ui";
 
@@ -81,7 +83,7 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
     sponsors: e.sponsors.length > 0 && (
       <section key="sponsors" className="surface p-6 lg:col-span-5">
         <p className="eyebrow mb-3">Sponsorlar</p>
-        <ul className="flex flex-wrap gap-2">{e.sponsors.map((s) => <li key={s.id} className="pixel-corners bg-bg-2 px-3 py-2">{s.url ? <a href={s.url} rel="noopener noreferrer nofollow" target="_blank" className="hover:text-lime">{s.name}</a> : s.name} <span className="text-xs text-muted">· {s.category}</span></li>)}</ul>
+        <ul className="flex flex-wrap gap-2">{e.sponsors.map((s) => <li key={s.id} className="pixel-corners flex items-center gap-2 bg-bg-2 px-3 py-2">{s.logoFileId && <img src={`/api/files/${s.logoFileId}`} alt="" className="h-8 max-w-24 object-contain" />}{s.url ? <a href={s.url} rel="noopener noreferrer nofollow" target="_blank" className="hover:text-lime">{s.name}</a> : s.name} <span className="text-xs text-muted">· {s.category}</span></li>)}</ul>
       </section>
     ),
     games: games.length > 0 && (
@@ -100,13 +102,19 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
     ),
   };
 
+  const tint = "radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--event-secondary) 30%, transparent), transparent 55%), linear-gradient(135deg, color-mix(in srgb, var(--event-primary) 70%, #0a0714), #120c24)";
+  // Kapak görselinin üstündeki koyu katman, her görselde başlığın okunmasını sağlar.
+  const heroBg = e.theme?.coverFileId ? `linear-gradient(100deg, rgb(10 7 20 / 0.92), color-mix(in srgb, var(--event-primary) 45%, rgb(10 7 20 / 0.6))), url(/api/files/${e.theme.coverFileId}) center / cover` : tint;
+
   return (
     <main style={style} className="relative z-10 mx-auto w-full max-w-6xl space-y-8 px-4 py-8 lg:px-8">
+      {e.theme?.bgFileId && <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 opacity-15" style={{ background: `url(/api/files/${e.theme.bgFileId}) center / cover` }} />}
       {e.isPreview && <p className="pixel-corners bg-lime/15 p-3 font-pixel text-sm text-lime">Ön izleme: tema sürümü {e.theme?.version} (yalnızca yöneticiler görür)</p>}
       {archived && <p className="pixel-corners bg-bg-2 p-3 font-pixel text-xs text-muted">Arşiv · bu sayfa etkinliğin kendi temasıyla kalıcı olarak korunur. Kişisel veri yayınlanmaz.</p>}
       {on("hero") && (
-        <header className="dark-island relative overflow-hidden pixel-corners p-8 md:p-12" style={{ background: `radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--event-secondary) 30%, transparent), transparent 55%), linear-gradient(135deg, color-mix(in srgb, var(--event-primary) 70%, #0a0714), #120c24)` }}>
+        <header className="dark-island relative overflow-hidden pixel-corners p-8 md:p-12" style={{ background: heroBg }}>
           <div className={`flex flex-col gap-2 ${HERO[layout.heroStyle] ?? ""}`}>
+            {e.theme?.logoFileId && <img src={`/api/files/${e.theme.logoFileId}`} alt={`${e.name} logosu`} className="mb-3 h-20 max-w-60 object-contain" />}
             <p className="eyebrow">{e.year}{e.location && ` · ${e.location}`}</p>
             <h1 className="mt-2 max-w-3xl text-5xl font-bold uppercase leading-[0.9] tracking-tight md:text-7xl">{e.name}</h1>
             <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -142,6 +150,11 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
 
       <div className="grid gap-6 lg:grid-cols-12">
         {layout.sections.filter((k) => k !== "hero" && k !== "countdown").map((k) => blocks[k]).filter(Boolean)}
+        {archive && archive.mediaPosts.length > 0 && (
+          <section className="surface p-6 lg:col-span-12"><p className="eyebrow mb-3">Kareler</p>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">{archive.mediaPosts.slice(0, 8).map((m) => <li key={m.fileId}><MediaView fileId={m.fileId} isVideo={m.isVideo} alt={m.caption ?? "Etkinlikten kare"} className="pixel-corners aspect-[4/3] w-full object-cover" /></li>)}</ul>
+          </section>
+        )}
         {archive && archive.teams.length > 0 && (
           <section className="surface p-6 lg:col-span-12"><p className="eyebrow mb-3">Takımlar</p>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{archive.teams.map((t) => <li key={t.name} className="pixel-corners bg-bg-2 p-3"><p className="font-semibold">{t.name}</p><p className="text-sm text-muted">{t.members.join(", ")}</p></li>)}</ul>
