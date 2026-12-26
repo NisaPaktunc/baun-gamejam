@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { db } from "@/lib/db";
 import { toCsv } from "@/lib/csv";
 import { authorize, can, requireAuth, type Principal } from "@/lib/authz";
@@ -6,17 +7,30 @@ import { parseSettings } from "@/modules/event/event.service";
 
 const count = <T extends string>(rows: { k: T | null; n: number }[]) => Object.fromEntries(rows.map((r) => [r.k ?? "-", r.n]));
 
+const filterSchema = z.object({
+  category: z.enum(["PROGRAMMER", "DESIGNER"]).optional().catch(undefined),
+  grade: z.coerce.number().int().min(1).max(6).optional().catch(undefined),
+  facultyId: z.string().cuid().optional().catch(undefined),
+});
+
+/** Rapor filtresi: geçersiz değer yok sayılır. Ekran, CSV ve PDF aynı filtreyi kullanır. */
+export function applicationFilter(input: unknown) {
+  const f = filterSchema.parse(input ?? {});
+  return { category: f.category, grade: f.grade, ...(f.facultyId && { department: { facultyId: f.facultyId } }) };
+}
+
 /** Etkinlik paneli: başvuru dağılımları, tekrar başvuru, devam, eğitim saati, hakediş, teslim, jüri ilerlemesi. */
-export async function eventDashboard(p: Principal | null, eventId: string) {
+export async function eventDashboard(p: Principal | null, eventId: string, filter?: unknown) {
   authorize(p, "report.view", eventId);
   const event = await db.event.findUniqueOrThrow({ where: { id: eventId } });
   const s = parseSettings(event.settings);
-  const [byStatus, byCategory, byGrade, byDept, apps, sessions, attendance, participants, payouts, teams, games, juryTotal, juryDone, budget] = await Promise.all([
-    db.application.groupBy({ by: ["status"], where: { eventId }, _count: true }),
-    db.application.groupBy({ by: ["category"], where: { eventId }, _count: true }),
-    db.application.groupBy({ by: ["grade"], where: { eventId }, _count: true }),
-    db.application.groupBy({ by: ["departmentId"], where: { eventId }, _count: true }),
-    db.application.findMany({ where: { eventId }, select: { studentNo: true } }),
+  const appWhere = { eventId, ...applicationFilter(filter) };
+  const [byStatus, byCategory, byGrade, byDept, apps, sessions, attendance, participants, payouts, teams, games, juryTotal, juryDone, budget, all, faculties] = await Promise.all([
+    db.application.groupBy({ by: ["status"], where: appWhere, _count: true }),
+    db.application.groupBy({ by: ["category"], where: appWhere, _count: true }),
+    db.application.groupBy({ by: ["grade"], where: appWhere, _count: true }),
+    db.application.groupBy({ by: ["departmentId"], where: appWhere, _count: true }),
+    db.application.findMany({ where: appWhere, select: { studentNo: true } }),
     db.trainingSession.findMany({ where: { eventId }, select: { plannedMinutes: true, actualMinutes: true, startsAt: true } }),
     db.attendance.groupBy({ by: ["status"], where: { session: { eventId } }, _count: true }),
     db.roleAssignment.count({ where: { eventId, role: "PARTICIPANT" } }),
@@ -26,6 +40,8 @@ export async function eventDashboard(p: Principal | null, eventId: string) {
     db.roleAssignment.count({ where: { eventId, role: "JURY" } }),
     db.juryEvaluation.count({ where: { game: { eventId }, status: "SUBMITTED" } }),
     db.budgetEntry.groupBy({ by: ["type"], where: { eventId }, _sum: { amount: true } }),
+    db.application.count({ where: { eventId } }),
+    db.faculty.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const depts = await db.department.findMany({ where: { id: { in: byDept.map((d) => d.departmentId) } }, select: { id: true, name: true, faculty: { select: { name: true } } } });
   const byFaculty: Record<string, number> = {};
@@ -34,9 +50,12 @@ export async function eventDashboard(p: Principal | null, eventId: string) {
   const attended = attendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").reduce((x, a) => x + a._count, 0);
   const pastSessions = sessions.filter((x) => x.startsAt <= new Date()).length;
   const finalized = games.filter((g) => g.finalVersionId).length;
+  const f = filterSchema.parse(filter ?? {});
+  const labels = [f.category && (f.category === "PROGRAMMER" ? "Yazılımcı" : "Tasarımcı"), f.grade && `${f.grade}. sınıf`, f.facultyId && (faculties.find((x) => x.id === f.facultyId)?.name ?? "Bilinmeyen fakülte")].filter((x): x is string => !!x);
   return {
+    filter: { ...f, labels, faculties },
     applications: {
-      total: apps.length,
+      all, total: apps.length,
       byStatus: count(byStatus.map((r) => ({ k: r.status, n: r._count }))),
       byCategory: count(byCategory.map((r) => ({ k: r.category, n: r._count }))),
       byGrade: count(byGrade.map((r) => ({ k: String(r.grade), n: r._count }))),
@@ -73,9 +92,10 @@ export async function yearComparison(p: Principal | null) {
   return events.map((e) => ({ name: e.name, year: e.year, applications: e._count.applications, accepted: e.applications.length, teams: e._count.teams, games: e._count.games, trainings: e._count.trainings }));
 }
 
-export async function dashboardCsv(p: Principal | null, eventId: string) {
-  const d = await eventDashboard(p, eventId);
+export async function dashboardCsv(p: Principal | null, eventId: string, filter?: unknown) {
+  const d = await eventDashboard(p, eventId, filter);
   const rows: unknown[][] = [["Bölüm", "Anahtar", "Değer"]];
+  if (d.filter.labels.length) rows.push(["Başvuru filtresi", d.filter.labels.join(", "), ""]);
   const add = (sec: string, obj: Record<string, unknown>) => Object.entries(obj).forEach(([k, v]) => rows.push([sec, k, typeof v === "object" ? JSON.stringify(v) : v]));
   add("Başvuru durumu", d.applications.byStatus);
   add("Kategori", d.applications.byCategory);
