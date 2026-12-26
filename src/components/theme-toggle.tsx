@@ -15,7 +15,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   };
   return (
     <button type="button" onClick={toggle} aria-pressed={light} aria-label={light ? "Koyu temaya geç" : "Açık temaya geç"} title={light ? "Koyu tema" : "Açık tema"}
-      className={`pixel-corners px-3 py-2 font-pixel text-[0.62rem] uppercase tracking-wider text-muted transition hover:bg-panel-2 hover:text-ink ${className}`}>
+      className={`pixel-corners px-3 py-2 text-sm text-muted transition hover:bg-panel-2 hover:text-ink ${className}`}>
       {light ? "☾ Koyu" : "☀ Açık"}
     </button>
   );

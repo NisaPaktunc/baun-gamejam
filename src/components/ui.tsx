@@ -35,7 +35,7 @@ export function Panel({ title, children, className = "", actions }: { title?: st
 
 const TONES = { lime: "bg-lime/15 text-lime", violet: "bg-violet/25 text-lavender", danger: "bg-danger/15 text-danger", muted: "bg-bg-2 text-muted" } as const;
 export function Badge({ children, tone = "muted" }: { children: ReactNode; tone?: keyof typeof TONES }) {
-  return <span className={`pixel-corners inline-block px-2 py-0.5 font-pixel text-[0.68rem] uppercase tracking-wider ${TONES[tone]}`}>{children}</span>;
+  return <span className={`pixel-corners inline-block px-2 py-0.5 text-xs font-semibold ${TONES[tone]}`}>{children}</span>;
 }
 
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
@@ -47,13 +47,41 @@ export function Empty({ children, action }: { children: ReactNode; action?: Reac
   );
 }
 
+/** Uzun sayfaları bölen bağlantı sekmeleri; bölüm adreste durur, geri tuşu ve paylaşım çalışır. */
+export function Tabs({ label, items, active }: { label: string; items: { id: string; label: string; href: string }[]; active: string }) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-2">
+      {items.map((t) => (
+        <Link key={t.id} href={t.href} aria-current={t.id === active ? "page" : undefined}
+          className={`pixel-corners px-4 py-2 text-sm font-semibold ${t.id === active ? "bg-violet text-white" : "bg-panel text-muted hover:bg-panel-2 hover:text-ink"}`}>{t.label}</Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Yatay çubuk dağılımı: çubuklar aynı ölçekte, sayı ve yüzde yazıyla da verilir. */
+export function Bars({ data, empty = "Henüz veri yok." }: { data: [string, number][]; empty?: string }) {
+  const total = data.reduce((n, [, v]) => n + v, 0);
+  if (!total) return <p className="text-sm text-muted">{empty}</p>;
+  return (
+    <ul className="space-y-3">
+      {data.map(([k, n]) => (
+        <li key={k}>
+          <div className="flex justify-between gap-3 text-sm"><span>{k}</span><span className="shrink-0 text-muted">{n} · %{Math.round((n / total) * 100)}</span></div>
+          <div className="mt-1 h-2 bg-bg-2"><div className="h-full bg-violet" style={{ width: `${(n / total) * 100}%` }} /></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Basit, erişilebilir tablo: başlıklar + satırlar. Mobilde yatay kayar. */
 export function Table({ head, rows, empty = "Kayıt yok." }: { head: ReactNode[]; rows: ReactNode[][]; empty?: string }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] text-left text-sm">
-        <thead><tr className="border-b border-line">{head.map((h, i) => <th key={i} scope="col" className="px-3 py-2 font-pixel text-[0.68rem] uppercase tracking-wider text-muted">{h}</th>)}</tr></thead>
+        <thead><tr className="border-b border-line">{head.map((h, i) => <th key={i} scope="col" className="px-3 py-2 text-xs font-semibold text-muted">{h}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-line/60 last:border-0 hover:bg-panel-2/50">{r.map((c, j) => <td key={j} className="px-3 py-2.5 align-top">{c}</td>)}</tr>)}</tbody>
       </table>
     </div>
@@ -62,16 +90,15 @@ export function Table({ head, rows, empty = "Kayıt yok." }: { head: ReactNode[]
 
 export function SiteHeader() {
   return (
-    <header className="relative z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-4 lg:px-8">
-      <Link href="/" className="font-pixel text-sm text-lime">BAÜN JAM</Link>
-      <nav className="flex gap-2 text-sm">
-        <ThemeToggle className="hidden sm:inline-flex" />
-        <Link href="/etkinlikler" className="btn-ghost">Etkinlikler</Link>
-        <Link href="/oyunlar" className="btn-ghost hidden sm:inline-flex">Oyunlar</Link>
-        <Link href="/galeri" className="btn-ghost hidden md:inline-flex">Galeri</Link>
-        <Link href="/basvuru" className="btn-ghost text-lime">Başvur</Link>
-        <Link href="/panel" className="btn-primary py-2">Panel</Link>
+    <header className="relative z-20 mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 lg:px-8">
+      <Link href="/" className="mr-auto font-pixel text-lg text-lime sm:mr-4">BAÜN JAM</Link>
+      <nav aria-label="Site menüsü" className="order-last flex w-full gap-6 text-sm sm:order-none sm:mr-auto sm:w-auto">
+        <Link href="/etkinlikler" className="py-2 hover:text-lime">Etkinlikler</Link>
+        <Link href="/oyunlar" className="py-2 hover:text-lime">Oyunlar</Link>
+        <Link href="/galeri" className="py-2 hover:text-lime">Galeri</Link>
       </nav>
+      <ThemeToggle />
+      <Link href="/panel" className="btn-ghost">Hesabım</Link>
     </header>
   );
 }
@@ -100,7 +127,7 @@ export function toTrInput(d: Date | null | undefined) {
 export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
   return (
     <div className="surface p-4">
-      <p className="font-pixel text-[0.65rem] uppercase tracking-wider text-muted">{label}</p>
+      <p className="text-xs font-semibold text-muted">{label}</p>
       <p className="mt-1 font-display text-3xl font-bold">{value}</p>
       {sub && <p className="text-xs text-muted">{sub}</p>}
     </div>
