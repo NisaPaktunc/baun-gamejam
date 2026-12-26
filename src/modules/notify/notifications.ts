@@ -20,6 +20,10 @@ export async function myNotifications(p: Principal | null, unreadOnly = false) {
   return db.notification.findMany({ where: { userId: p.id, ...(unreadOnly && { readAt: null }) }, orderBy: { createdAt: "desc" }, take: 50 });
 }
 
+export async function unreadCount(p: Principal | null) {
+  return p ? db.notification.count({ where: { userId: p.id, readAt: null } }) : 0;
+}
+
 /** Yalnızca kendi bildirimini okundu işaretler (where içinde userId: IDOR yok). */
 export async function markRead(p: Principal | null, ids: string[]) {
   requireAuth(p);
