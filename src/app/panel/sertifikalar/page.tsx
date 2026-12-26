@@ -19,7 +19,7 @@ async function List() {
           <PixelIcon name="star" size={64} className="absolute -right-2 -top-2 text-lime/15" />
           <p className="eyebrow">{c.event.name} · {c.event.year}</p>
           <h2 className="mt-1 font-display text-2xl font-bold">{TYPE_TR[c.type]}{c.detail ? ` · ${c.detail}` : ""}</h2>
-          <p className="mt-1 font-pixel text-xs text-muted">Seri: {c.serial} · {fmtDay.format(c.issuedAt)}</p>
+          <p className="mt-1 text-xs font-semibold text-muted">Seri: {c.serial} · {fmtDay.format(c.issuedAt)}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {c.revokedAt ? <Badge tone="danger">İptal edildi</Badge> : (
               <>
@@ -36,7 +36,7 @@ async function List() {
 
 export default function Page() {
   return (
-    <PageShell eyebrow="Ödül kasası" title="Sertifikalarım">
+    <PageShell title="Belgelerim">
       <Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><List /></Suspense>
     </PageShell>
   );

@@ -19,7 +19,7 @@ async function List() {
         return (
           <li key={a.id} className="surface flex flex-wrap items-center gap-4 p-5">
             <div className="min-w-0 flex-1">
-              <p className="font-pixel text-xs text-muted">{a.event.year} · {a.category === "PROGRAMMER" ? "Yazılımcı" : "Tasarımcı"}</p>
+              <p className="text-xs font-semibold text-muted">{a.event.year} · {a.category === "PROGRAMMER" ? "Yazılımcı" : "Tasarımcı"}</p>
               <Link href={`/etkinlik/${a.event.slug}`} className="font-display text-xl font-bold hover:text-lime">{a.event.name}</Link>
               <p className="text-sm text-muted">Gönderim: {fmtDate.format(a.submittedAt)}</p>
             </div>
@@ -44,7 +44,7 @@ async function List() {
 
 export default function Page() {
   return (
-    <PageShell eyebrow="Görev kayıtları" title="Başvurularım">
+    <PageShell title="Başvurularım">
       <Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><List /></Suspense>
     </PageShell>
   );

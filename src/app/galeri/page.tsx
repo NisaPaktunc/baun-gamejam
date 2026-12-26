@@ -63,7 +63,7 @@ export default function Page(props: PageProps<"/galeri">) {
   return (
     <>
       <SiteHeader />
-      <PageShell wide eyebrow="Anı defteri" title="Galeri">
+      <PageShell wide title="Galeri">
         <Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Feed searchParams={props.searchParams as Promise<SP>} /></Suspense>
       </PageShell>
     </>

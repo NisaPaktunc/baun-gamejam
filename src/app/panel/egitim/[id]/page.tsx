@@ -22,7 +22,7 @@ async function Roster({ params }: { params: Promise<{ id: string }> }) {
   const present = r.roster.filter((x) => x.status === "PRESENT" || x.status === "LATE").length;
   return (
     <PageShell wide eyebrow={`${r.session.event.name} · ${fmtDate.format(r.session.startsAt)} · ${r.session.location}`} title={r.session.title}
-      actions={<Link href="/panel/egitim" className="btn-ghost">← Eğitimlerim</Link>}>
+      actions={<Link href="/panel/egitim" className="btn-ghost">← Derslerim</Link>}>
       <div className="grid gap-6 lg:grid-cols-12">
         <Panel title="QR yoklama" className="lg:col-span-5"><QrPanel sessionId={r.session.id} /></Panel>
         <Panel title={`Katılımcılar · ${present}/${r.roster.length}`} className="lg:col-span-7">
@@ -31,7 +31,7 @@ async function Roster({ params }: { params: Promise<{ id: string }> }) {
               <li key={u.id} className="flex flex-wrap items-center gap-3 py-2.5">
                 <span className="min-w-40 flex-1">{u.name}</span>
                 {u.status ? <Badge tone={ST[u.status].t}>{ST[u.status].l}{u.method === "QR" ? " · QR" : ""}</Badge> : <Badge>Kayıt yok</Badge>}
-                <MiniForm action={markAction} submit="Kaydet" ghost className="flex items-center gap-1.5">
+                <MiniForm action={markAction} submit="Kaydet" ghost className="flex flex-wrap items-center gap-1.5">
                   <input type="hidden" name="sessionId" value={r.session.id} /><input type="hidden" name="userId" value={u.id} />
                   <select name="status" defaultValue={u.status ?? "PRESENT"} className={`${inputCls} w-auto! py-1.5`} aria-label={`${u.name} durumu`}>
                     {Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v.l}</option>)}

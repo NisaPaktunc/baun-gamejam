@@ -2,25 +2,25 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { listOpenApplicationEvents } from "@/modules/event/event.service";
-import { fmtDate } from "@/components/ui";
+import { SiteHeader, fmtDate } from "@/components/ui";
 import { BASES } from "@/modules/avatar/avatar.catalog";
 import { PixelAvatar } from "@/components/pixel-avatar";
 
 export default function Home() {
   const cast = Object.values(BASES);
   return (
-    <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-12 px-6 py-16">
+    <>
+    <SiteHeader />
+    <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col gap-10 px-4 py-8 lg:px-8">
       <div className="space-y-6">
         <p className="eyebrow">Balıkesir Üniversitesi · Oyun Geliştirme Kampı</p>
-        <h1 className="max-w-4xl font-display text-5xl font-bold uppercase leading-[0.9] tracking-tight md:text-8xl">
+        <h1 className="max-w-4xl font-display text-5xl font-bold uppercase leading-[0.9] tracking-tight md:text-7xl">
           Kendi oyununu <span className="text-lime">yarat.</span><br />Takımını kur.
         </h1>
-        <p className="max-w-xl text-lg text-muted">Başvurudan eğitime, Game Jam&apos;den sertifikaya kadar tüm yolculuğun tek bir oyun evreninde.</p>
+        <p className="max-w-xl text-lg text-muted">Balıkesir Üniversitesi öğrencileri için ücretsiz eğitim kampı ve oyun yapma yarışması. Deneyim şart değil: başvur, öğren, takımınla oyununu yap.</p>
         <div className="flex flex-wrap gap-3">
           <Link href="/basvuru" className="btn-primary glow-lime">Hemen başvur ▸</Link>
           <Link href="/etkinlikler" className="btn-ghost">Etkinlikleri keşfet</Link>
-          <Link href="/oyunlar" className="btn-ghost">Oyunlar</Link>
-          <Link href="/giris" className="btn-ghost">Katılımcı girişi</Link>
         </div>
       </div>
       <Suspense fallback={null}><OpenCall /></Suspense>
@@ -29,11 +29,11 @@ export default function Home() {
         {cast.map((b, i) => (
           <div key={b.name} className="relative flex flex-col items-center">
             <PixelAvatar config={b.preset} className={`h-32 w-20 animate-float md:h-56 md:w-36 ${i % 2 ? "[animation-delay:.8s]" : ""}`} />
-            <span className="mt-2 hidden font-pixel text-xs text-muted md:block">{b.name}</span>
           </div>
         ))}
       </div>
     </main>
+    </>
   );
 }
 
@@ -50,7 +50,7 @@ async function OpenCall() {
         return (
           <article key={e.id} className="surface relative overflow-hidden p-6">
             <div aria-hidden className="absolute -right-10 -top-10 h-40 w-40 rounded-full opacity-40 blur-2xl" style={{ background: color }} />
-            <p className="font-pixel text-xs text-lime">BAŞVURULAR AÇIK</p>
+            <p className="text-xs font-semibold text-lime">BAŞVURULAR AÇIK</p>
             <h2 className="relative mt-2 font-display text-3xl font-bold">{e.name}</h2>
             {e.location && <p className="relative mt-1 text-sm text-muted">{e.location}</p>}
             {end && <p className="relative mt-3 text-sm">Son başvuru: <span className="text-lime">{fmtDate.format(end)}</span></p>}
