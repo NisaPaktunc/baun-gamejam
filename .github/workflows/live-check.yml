@@ -1,0 +1,29 @@
+name: Canlı siteyi dene (elle)
+# Her demo hesabıyla canlı sitede giriş yapıp rolün sayfalarını açar. Repo secret'ı: SEED_DEMO_PASSWORD.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Site adresi"
+        default: "https://baun-gamejam.vercel.app"
+      upload:
+        description: "9,5 MB transkript yüklemesini de dene (sonrasında demo verisini yeniden yükleyin)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_URL: ${{ inputs.url }}
+      CHECK_UPLOAD: ${{ inputs.upload }}
+      SEED_DEMO_PASSWORD: ${{ secrets.SEED_DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/live-check.mjs

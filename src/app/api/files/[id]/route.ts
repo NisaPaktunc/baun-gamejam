@@ -1,5 +1,5 @@
 import { getPrincipal } from "@/lib/auth/current";
-import { toSafeError } from "@/lib/errors";
+import { errorResponse, streamBody } from "@/lib/route";
 import { readFileFor } from "@/modules/files/files.service";
 
 const CACHE = { public: "public, max-age=86400, immutable", revalidate: "public, max-age=300", private: "private, no-store" } as const;
@@ -19,7 +19,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/files/[id]">) {
     const { meta, data, cache } = await readFileFor(await getPrincipal(), id);
     const range = meta.mime.startsWith("video/") ? parseRange(req.headers.get("range"), data.length) : null;
     const body = range ? data.subarray(range.start, range.end + 1) : data;
-    return new Response(new Uint8Array(body), {
+    return new Response(streamBody(body), {
       status: range ? 206 : 200,
       headers: {
         "Content-Type": meta.mime,
@@ -32,7 +32,6 @@ export async function GET(req: Request, ctx: RouteContext<"/api/files/[id]">) {
       },
     });
   } catch (err) {
-    const e = toSafeError(err);
-    return Response.json({ error: e.message }, { status: e.status });
+    return errorResponse(err);
   }
 }

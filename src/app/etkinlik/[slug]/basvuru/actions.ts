@@ -4,6 +4,7 @@ import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal, requestMeta } from "@/lib/auth/current";
 import { AppError } from "@/lib/errors";
 import { uploadFile } from "@/modules/files/files.service";
+import { formFile } from "@/modules/files/upload.service";
 import { submitApplication, submitGuestApplication, updateMyApplication, updateTrackedApplication } from "@/modules/application/application.service";
 
 /** Form "role" alanı servis tarafında category olarak doğrulanır; hatayı doğru alana taşı. */
@@ -27,8 +28,7 @@ function formInput(fd: FormData) {
 export async function guestApplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
   let slug = "", kod = "";
   const r = await runAction(async () => {
-    const file = fd.get("transcript");
-    const transcript = file instanceof File && file.size > 0 ? { name: file.name, data: Buffer.from(await file.arrayBuffer()) } : null;
+    const transcript = await formFile(await getPrincipal(), fd, "transcript");
     const str = strOf(fd);
     const res = await submitGuestApplication({ ...formInput(fd), email: str("email") }, transcript, await requestMeta());
     slug = res.eventSlug;
@@ -42,8 +42,7 @@ export async function guestApplyAction(_: ActionState, fd: FormData): Promise<Ac
 export async function trackedApplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const kod = strOf(fd)("kod") ?? "";
   const r = await runAction(async () => {
-    const file = fd.get("transcript");
-    const transcript = file instanceof File && file.size > 0 ? { name: file.name, data: Buffer.from(await file.arrayBuffer()) } : null;
+    const transcript = await formFile(await getPrincipal(), fd, "transcript");
     await updateTrackedApplication(kod, formInput(fd), transcript, await requestMeta());
   });
   if (r?.ok) redirect(`/basvuru-takip?kod=${encodeURIComponent(kod)}&kaydedildi=1`);
@@ -55,11 +54,8 @@ export async function applyAction(_: ActionState, fd: FormData): Promise<ActionS
     const p = await getPrincipal();
     const str = strOf(fd);
     let transcriptFileId = str("existingTranscriptId");
-    const file = fd.get("transcript");
-    if (file instanceof File && file.size > 0) {
-      const saved = await uploadFile(p, "transcript", { name: file.name, data: Buffer.from(await file.arrayBuffer()) });
-      transcriptFileId = saved.id;
-    }
+    const transcript = await formFile(p, fd, "transcript");
+    if (transcript) transcriptFileId = (await uploadFile(p, "transcript", transcript)).id;
     if (!transcriptFileId) throw new AppError("VALIDATION", "Transkript (PDF) yükleyin.");
     const input = { ...formInput(fd), transcriptFileId };
     const appId = str("applicationId");

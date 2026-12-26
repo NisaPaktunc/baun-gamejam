@@ -24,4 +24,6 @@
 Kullanıcı silme talebinde hesap pasifleştirilir ve kişisel alanlar anonimleştirilir; arşivdeki ad-soyad talep üzerine kaldırılır.
 
 ## Dosya yükleme boyutu (Vercel)
-Uygulama transkript (10 MB) ve oyun paketi (100 MB) dosyalarını server action ile alır (`next.config.ts` → `bodySizeLimit: 100mb`). Vercel sunucusuz fonksiyonları tek istekte yaklaşık 4.5 MB kabul eder. Sınır aşılırsa form, dosyayı göndermeden önce uyarır (`NEXT_PUBLIC_MAX_UPLOAD_MB`). Vercel'de büyük oyun paketleri için takımların indirme bağlantısı alanını (itch.io vb.) kullanması önerilir; kendi sunucuda (Node) çalıştırıldığında sınır geçerli değildir.
+Vercel sunucusuz fonksiyonları tek istekte yaklaşık 4,5 MB kabul eder. Bu yüzden toplamı 4 MB'ı aşan dosyalar tarayıcıda 3 MB'lık parçalara bölünür, `/api/uploads` ile geçici olarak saklanır ve form gönderilince birleştirilip doğrulanır. Transkript sınırı (10 MB) canlı sitede de geçerlidir. Yarım kalan yüklemeler bir saat sonra geçersiz olur ve temizlenir.
+
+Bir dosya en fazla `NEXT_PUBLIC_MAX_UPLOAD_MB` olabilir: kendi sunucuda 100 MB, Vercel'de 25 MB. Vercel'de dosyalar veritabanında tutulduğu için sınır düşüktür; daha büyük oyunlarda takımlar indirme bağlantısı alanını (itch.io vb.) kullanır.

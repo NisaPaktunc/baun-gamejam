@@ -23,10 +23,10 @@ export function AuthCard({ title, children, footer }: { title: string; children:
   );
 }
 
-const Pending = createContext(false);
+const Pending = createContext<{ pending: boolean; progress: number | null }>({ pending: false, progress: null });
 
 export function ActionForm({ action, children, success }: { action: Action; children: (s: ActionState) => ReactNode; success?: ReactNode }) {
-  const { state, pending, formProps } = useFormAction(action);
+  const { state, pending, progress, formProps } = useFormAction(action);
   if (state?.ok && success) return <div role="status" className="pixel-corners border-l-4 border-lime bg-lime/10 p-4 text-ink">{success}</div>;
   return (
     <form {...formProps} className="space-y-4" noValidate>
@@ -35,7 +35,7 @@ export function ActionForm({ action, children, success }: { action: Action; chil
           {state.error}
         </p>
       )}
-      <Pending value={pending}>{children(state)}</Pending>
+      <Pending value={{ pending, progress }}>{children(state)}</Pending>
     </form>
   );
 }
@@ -70,11 +70,11 @@ export function Field({ name, label, state, type = "text", required = true, hint
 }
 
 export function Submit({ children }: { children: ReactNode }) {
-  const pending = useContext(Pending);
+  const { pending, progress } = useContext(Pending);
   return (
     <button type="submit" disabled={pending} aria-busy={pending}
       className="btn-primary w-full justify-center disabled:opacity-60">
-      {pending ? "Lütfen bekleyin…" : children}
+      {progress !== null ? `Dosya yükleniyor… %${progress}` : pending ? "Lütfen bekleyin…" : children}
     </button>
   );
 }
