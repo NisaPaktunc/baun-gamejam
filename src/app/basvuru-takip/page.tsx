@@ -45,7 +45,7 @@ async function View({ searchParams }: { searchParams: Promise<{ kod?: string; ka
       {a.form && (
         <Panel title="Bilgilerini düzenle">
           {a.form.event.deadline && <p className="mb-6 text-sm text-muted">{fmtDate.format(a.form.event.deadline)} tarihine kadar değiştirebilirsin. E-posta adresi değişmez.</p>}
-          <ApplicationForm eventId={a.form.event.id} maxMb={Math.min(a.form.transcriptMaxMb, Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB))} faculties={a.form.faculties} formFields={a.form.formFields} mine={a.form.mine} trackCode={kod} />
+          <ApplicationForm eventId={a.form.event.id} maxMb={Math.min(a.form.transcriptMaxMb, Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB))} faculties={a.form.faculties} formFields={a.form.formFields} mine={a.form.mine} trackCode={kod} teams={a.form.teams} />
         </Panel>
       )}
     </PageShell>

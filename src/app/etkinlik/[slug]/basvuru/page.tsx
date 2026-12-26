@@ -45,7 +45,7 @@ async function View({ params }: { params: Promise<{ slug: string }> }) {
         </aside>
         <div className="lg:order-1 lg:col-span-8">
           {c.canEdit ? (
-            <Panel><ApplicationForm eventId={c.event.id} maxMb={Math.min(c.transcriptMaxMb, Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB))} faculties={c.faculties} formFields={c.formFields} mine={c.mine} guest={c.guest} emailDomains={c.allowedEmailDomains} /></Panel>
+            <Panel><ApplicationForm eventId={c.event.id} maxMb={Math.min(c.transcriptMaxMb, Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB))} faculties={c.faculties} formFields={c.formFields} mine={c.mine} guest={c.guest} emailDomains={c.allowedEmailDomains} teams={c.teams} /></Panel>
           ) : (
             <Empty action={<Link href={c.mine ? "/panel/basvurularim" : "/etkinlikler"} className="btn-ghost">{c.mine ? "Başvurularım" : "Diğer etkinlikler"}</Link>}>
               {c.mine ? "Başvurun alındı. Son tarih geçtiği ya da değerlendirme başladığı için artık düzenlenemez." : "Bu etkinlik için başvuru dönemi şu an açık değil."}
