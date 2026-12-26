@@ -15,7 +15,7 @@ Kullanıcı/rol/etkinlik yetkisi · sürümlü etkinlik teması · BAÜN e-posta
 ## Ekranlar
 | Rol | Adres | İçerik |
 |---|---|---|
-| Ziyaretçi | `/`, `/etkinlikler`, `/etkinlik/[slug]`, `/oyunlar`, `/oyun/[slug]`, `/belge-dogrula/[seri]` | Tanıtım, takvim, galeri, HTML5 oynatma, belge doğrulama |
+| Ziyaretçi | `/`, `/etkinlikler`, `/etkinlik/[slug]`, `/oyunlar`, `/oyun/[slug]`, `/basvuru-takip`, `/belge-dogrula/[seri]` | Tanıtım, girişsiz başvuru takibi, takvim, galeri, HTML5 oynatma, belge doğrulama |
 | Katılımcı | `/panel`, `/panel/karakter`, `/panel/kamp`, `/panel/takim`, `/panel/basvurularim`, `/panel/sertifikalar`, `/panel/bildirimler`, `/panel/profil`, `/galeri`, `/yoklama` | Oyun evreni paneli, piksel avatar, devam/materyal/soru-cevap/yaratıcı girdiler, takım alanı ve teslim, başvuru/davet, belgeler, galeri, QR yoklama |
 | Organizatör | `/panel/yonetim/[slug]/…` | Genel bakış, CSV ve PDF rapor, aşamalar, başvuru puanlama/seçim, takımlar, eğitim, ekip daveti ve jüri kriterleri, Jam ve destek talepleri, duyurular, e-posta durumu ve şablonları, sonuçlar/ödül/yayın/sertifika, medya moderasyonu, bütçe ve lojistik, hakediş, ayarlar ve tema sürümleri, denetim kaydı |
 | Eğitmen | `/panel/egitim`, `/panel/egitim/[id]` | Oturumlar, süreli QR ve manuel yoklama, materyal, soru-cevap, geri bildirim, mentor talepleri, hakediş |

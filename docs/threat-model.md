@@ -45,7 +45,7 @@ Yöntem: varlıklar → güven sınırları → STRIDE tehditleri → kontroller
 | Risk | Kontrol |
 |---|---|
 | A01 Erişim kontrolü | Sunucu tarafı yetki matrisi + kaynak sahipliği ([yetki matrisi](authorization-matrix.md)) |
-| A02 Kriptografi | Argon2id, SHA-256 token özetleri, HMAC imzalı oynatma bağlantısı, HSTS |
+| A02 Kriptografi | Argon2id, SHA-256 token özetleri, HMAC imzalı oynatma ve başvuru takip bağlantıları, HSTS |
 | A03 Enjeksiyon | Prisma parametreli sorgular; ham SQL yalnızca tagged template; React otomatik kaçışlama; e-posta HTML kaçışlama ve başlık enjeksiyonu engeli; CSV formül enjeksiyonu kaçışlama |
 | A04 Güvensiz tasarım | Outbox, koşullu güncellemeler, durum makineleri |
 | A05 Yanlış yapılandırma | Güvenlik başlıkları (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), `poweredByHeader: false` |

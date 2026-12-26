@@ -1,5 +1,13 @@
 # Sürüm notları
 
+## 0.13.0 — Sadeleştirme
+- Başvuru takibi: girişsiz başvuran, e-postasındaki kişisel bağlantıyla (`/basvuru-takip`) durumunu görür ve son tarihe kadar bilgilerini düzeltir. Yedek listeye alınana artık e-posta gider.
+- Menü: her rolde en fazla 4 ana öğe ve "Diğer"; okunmamış bildirim sayısı görünür; telefonda ekrana sığar. Ziyaretçi menüsü ana sayfada da var.
+- Katılımcı ana sayfası tek bir "sıradaki iş" gösterir; henüz katılmamış kişiye boş kutular gösterilmez.
+- Organizatör: 12 sekme 5 grupta toplandı, açık sayfa belli; fakülte, sınıf, rol ve tekrar başvuru dağılımı özet ekranında.
+- Ayarlar 5 bölüme, takım sayfası 3 sekmeye ayrıldı. Sayfa adresleri değişmedi.
+- Küçük yazılar, etiketler ve düğmeler okunaklı yazı tipinde; "Üs", "Kontrol odası" gibi adlar yerine düz adlar.
+
 ## 0.12.0 — Teslim öncesi denetim
 - Düzeltme: formlar doğrulama hatasında yazılanları silmiyor; oyun kaydı güncellenince ekran görüntüleri ve emeği geçenler kaybolmuyor; oturum güncellemesi görevlileri silmiyor; davet süresi dolunca yedekten çağırma kontenjan doluyken durmuyor; bildirim bağlantıları doğru sayfaya gidiyor; tablolar telefonda sayfayı taşırmıyor.
 - Düzeltme: 10 dakikalık zamanlanmış iş (geçersiz YAML) ve demo verisi görevi (görselleri kalıcı olmayan diske yazıyordu); HTML5 oyunlar yalıtılmış çerçevede kendi dosyalarını yükleyebiliyor.

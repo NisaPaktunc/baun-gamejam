@@ -4,6 +4,7 @@
 
 - **Öğrenci durumu doğrulaması:** OBS entegrasyonu varsayılmamıştır. Doğrulama, etkinlik ayarındaki üniversite alan adına (`ogr.balikesir.edu.tr`) gönderilen tek kullanımlık e-posta bağlantısıyla yapılır; transkript organizatör tarafından incelenir.
 - **Hesap oluşturma:** Başvuru girişsiz yapılır. Kabul edilen öğrenciye ve davet edilen ekip üyesine e-postayla süreli aktivasyon bağlantısı gider; şifreyi yalnızca e-postanın sahibi belirler. Bu nedenle canlıda `SMTP_URL` tanımlı olmalıdır.
+- **Girişsiz başvuru takibi:** Başvuru e-postasındaki bağlantı `SESSION_SECRET` ile imzalıdır ve yalnızca o başvuruyu açar; oturum açmaz. Bağlantıyı ele geçiren kişi, son tarihe kadar başvuruyu görüp düzenleyebilir. Karar verilince, süre bitince veya hesap açılınca kişisel bilgi göstermez. `SESSION_SECRET` değişirse eski bağlantılar çalışmaz.
 - **Dosya deposu:** Yerel disk veya veritabanı (`STORAGE_DRIVER=db`). Çok sayıda büyük dosya beklenen kurulumda S3 uyumlu sürücü (`StorageDriver` arayüzü) eklenmelidir.
 - **Zararlı dosya taraması:** İçerik imzası, PDF aktif içerik ve zip boyut kontrolü yapılır; görseller yeniden kodlanır. Antivirüs (ör. ClamAV) entegrasyonu yoktur.
 - **Video:** Yüklenen video yeniden kodlanmaz; MP4 (H.264) her tarayıcıda oynar.
