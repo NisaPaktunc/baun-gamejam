@@ -61,6 +61,10 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ sekme?: str
               </li>
             ))}
           </ul>
+          <div className="mt-4 border-t border-line pt-3 text-sm">
+            <p><span className="font-semibold">Çalışma alanı:</span> {t.workspace ?? <span className="text-muted">henüz ayrılmadı</span>}</p>
+            {t.equipment.length > 0 && <p className="mt-1"><span className="font-semibold">Ekipman:</span> {t.equipment.map((x) => `${x.quantity} × ${x.name}${x.location ? ` (${x.location})` : ""}`).join(", ")}</p>}
+          </div>
           <details className="mt-4 border-t border-line pt-3">
             <summary className="cursor-pointer text-xs font-semibold text-lavender">Takım profilini düzenle</summary>
             <MiniForm action={teamProfileAction} submit="Profili kaydet" className="mt-3 space-y-2">

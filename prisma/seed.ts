@@ -166,7 +166,7 @@ async function main() {
   const teamNames = ["Piksel Korsanları", "Yankı Stüdyo", "Kayıp Kare", "Kod ve Kalem"];
   for (let t = 0; t < 4; t++) {
     const members = [t * 3, t * 3 + 1, t * 3 + 2].map((i) => ({ eventId: e2.id, userId: students[i].id, category: cat(i) }));
-    const team = await db.team.create({ data: { eventId: e2.id, name: teamNames[t], repoUrl: `https://github.com/ornek/${t}`, members: { create: members },
+    const team = await db.team.create({ data: { eventId: e2.id, name: teamNames[t], workspace: `Lab 2, masa ${t + 1}`, repoUrl: `https://github.com/ornek/${t}`, members: { create: members },
       tasks: { create: [{ title: "Temel oynanış", status: "DONE" }, { title: "Ana menü", status: "IN_PROGRESS" }, { title: "Ses efektleri", status: "TODO" }] },
       devlogs: { create: { authorId: students[t * 3].id, body: "İlk prototip hazır, çarpışma sistemini kurduk." } } } });
     if (t < 3) {

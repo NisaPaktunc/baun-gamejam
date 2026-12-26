@@ -721,6 +721,8 @@ model Team {
   logoFileId String?
   profile    String?
   repoUrl    String?
+  /// Organizatörün ayırdığı salon/masa; aynı alan iki takıma verilemez.
+  workspace  String?
   createdAt  DateTime @default(now())
 
   event   Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -731,6 +733,7 @@ model Team {
   game    Game?
 
   @@unique([eventId, name])
+  @@unique([eventId, workspace])
 }
 
 /// Bir kişi bir etkinlikte yalnızca bir takımda olabilir.

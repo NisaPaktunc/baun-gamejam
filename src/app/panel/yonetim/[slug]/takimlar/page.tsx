@@ -9,7 +9,7 @@ import { MiniForm } from "@/components/mini-form";
 import { AvatarBadge } from "@/components/pixel-avatar";
 import { Badge, Empty, Panel, fmtDate, inputCls } from "@/components/ui";
 import { ARCHETYPES, SKILL_LEVELS, type ArchetypeKey, type SkillLevelKey } from "@/modules/team/archetypes";
-import { applyTeamsAction, moveMemberAction, previewTeamsAction, removeParticipantAction } from "../actions";
+import { applyTeamsAction, moveMemberAction, previewTeamsAction, removeParticipantAction, workspaceAction } from "../actions";
 
 const CAT: Record<string, string> = { PROGRAMMER: "Yazılımcı", DESIGNER: "Tasarımcı" };
 
@@ -66,6 +66,12 @@ async function Teams({ params }: { params: Promise<{ slug: string }> }) {
                     <li key={m.userId} className="flex items-center gap-2 text-sm"><AvatarBadge config={avatars[m.userId]} size={32} /> {m.user.fullName} <span className="text-muted">· {CAT[m.category]}</span></li>
                   ))}
                 </ul>
+                {e.status !== "ARCHIVED" && (
+                  <MiniForm action={workspaceAction} submit="Kaydet" ghost className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
+                    <input type="hidden" name="eventId" value={e.id} /><input type="hidden" name="teamId" value={team.id} />
+                    <label className="min-w-40 flex-1"><span className="eyebrow">Çalışma alanı</span><input name="workspace" minLength={2} maxLength={100} defaultValue={team.workspace ?? ""} placeholder="ör. Lab 2, masa 4" className={inputCls} /></label>
+                  </MiniForm>
+                )}
               </li>
             ))}
           </ul>
@@ -97,7 +103,7 @@ async function Teams({ params }: { params: Promise<{ slug: string }> }) {
           <ul className="space-y-2 text-sm">
             {log.map((l) => {
               const meta = (l.meta ?? {}) as { reason?: string; userId?: string };
-              return <li key={l.id}><span className="font-semibold">{l.action === "team.move" ? "Üye taşındı" : l.action === "team.member_left" ? "Üye ayrıldı" : l.action === "team.apply" ? "Takımlar uygulandı" : l.action}</span> <span className="text-muted">· {l.actor} · {fmtDate.format(l.createdAt)}{meta.reason ? ` · “${meta.reason}”` : ""}</span></li>;
+              return <li key={l.id}><span className="font-semibold">{l.action === "team.move" ? "Üye taşındı" : l.action === "team.member_left" ? "Üye ayrıldı" : l.action === "team.apply" ? "Takımlar uygulandı" : l.action === "team.workspace" ? "Çalışma alanı güncellendi" : l.action}</span> <span className="text-muted">· {l.actor} · {fmtDate.format(l.createdAt)}{meta.reason ? ` · “${meta.reason}”` : ""}</span></li>;
             })}
             {history.map((h) => <li key={h.id}><span className="font-semibold">{h.applied ? "Dağılım uygulandı" : "Ön izleme"}</span> <span className="text-muted">· {fmtDate.format(h.createdAt)}{h.reason ? ` · “${h.reason}”` : ""}</span></li>)}
             {!log.length && !history.length && <li className="text-muted">Henüz kayıt yok.</li>}

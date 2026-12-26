@@ -6,7 +6,7 @@ import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal } from "@/lib/auth/current";
 import { setPhases, setStatus } from "@/modules/event/event.service";
 import { decide, finalizeSelection, refreshGithub, scoreApplication } from "@/modules/application/application.service";
-import { applyGeneration, moveMember, previewTeams, removeParticipant } from "@/modules/team/team.service";
+import { applyGeneration, assignWorkspace, moveMember, previewTeams, removeParticipant } from "@/modules/team/team.service";
 import { extendJam, setJamTheme, updateTicket } from "@/modules/jam/jam.service";
 import { createAnnouncement } from "@/modules/announce/announce.service";
 import { issueCertificates, saveCertificateTemplate } from "@/modules/certificate/certificate.service";
@@ -89,6 +89,10 @@ export async function scoreAction(_: ActionState, fd: FormData) {
 }
 export async function moveMemberAction(_: ActionState, fd: FormData) {
   const r = await runAction(async () => { await moveMember(await getPrincipal(), { eventId: s(fd, "eventId"), userId: s(fd, "userId"), toTeamId: s(fd, "toTeamId"), reason: s(fd, "reason") }); });
+  refresh(); return r;
+}
+export async function workspaceAction(_: ActionState, fd: FormData) {
+  const r = await runAction(async () => { await assignWorkspace(await getPrincipal(), { eventId: s(fd, "eventId"), teamId: s(fd, "teamId"), workspace: s(fd, "workspace") ?? null }); });
   refresh(); return r;
 }
 const staffOf = (fd: FormData) => fd.getAll("staff").filter((x): x is string => typeof x === "string").map((v) => { const [userId, role] = v.split(":"); return { userId, role }; });

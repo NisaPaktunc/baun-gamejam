@@ -132,6 +132,27 @@ export async function updateTeamProfile(p: Principal | null, input: unknown) {
   }
 }
 
+const workspaceSchema = z.object({ eventId: id, teamId: id, workspace: z.string().trim().min(2).max(100).nullable() });
+
+/** Organizatör takıma çalışma alanı ayırır (boş bırakılırsa kaldırır); aynı alan iki takıma verilemez, takım bilgilendirilir. */
+export async function assignWorkspace(p: Principal | null, input: unknown) {
+  const d = workspaceSchema.parse(input);
+  authorize(p, "team.manage", d.eventId);
+  await assertEventWritable(d.eventId);
+  try {
+    await db.$transaction(async (tx) => {
+      const r = await tx.team.updateMany({ where: { id: d.teamId, eventId: d.eventId }, data: { workspace: d.workspace } });
+      if (!r.count) throw new AppError("NOT_FOUND", "Takım bulunamadı.");
+      const members = await tx.teamMember.findMany({ where: { teamId: d.teamId }, select: { userId: true } });
+      await notifyUsers(tx, members.map((m) => m.userId), { type: "team.workspace", title: "Çalışma alanınız güncellendi", body: d.workspace ? `Takımınızın yeri: ${d.workspace}` : "Takımınızın çalışma alanı kaldırıldı.", link: "/panel/takim" });
+      await audit({ actorId: p.id, eventId: d.eventId, action: "team.workspace", entity: "Team", entityId: d.teamId, meta: { workspace: d.workspace } }, tx);
+    });
+  } catch (e) {
+    if ((e as Prisma.PrismaClientKnownRequestError).code === "P2002") throw new AppError("CONFLICT", "Bu alan başka bir takıma ayrılmış.");
+    throw e;
+  }
+}
+
 export async function myTeam(p: Principal | null, eventId: string) {
   requireAuth(p);
   const m = await db.teamMember.findUnique({ where: { eventId_userId: { eventId, userId: p.id } } });
@@ -158,7 +179,7 @@ export async function myActiveTeamId(p: Principal | null) {
 export async function teamBoard(p: Principal | null, eventId: string) {
   authorize(p, "team.manage", eventId);
   const [teams, preview] = await Promise.all([
-    db.team.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, members: { select: { userId: true, category: true, user: { select: { fullName: true } } } } } }),
+    db.team.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, workspace: true, members: { select: { userId: true, category: true, user: { select: { fullName: true } } } } } }),
     db.teamGeneration.findFirst({ where: { eventId, applied: false }, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, snapshot: true, insights: true } }),
   ]);
   type Row = { userId: string; category: string; name: string; level: string | null; primary: string | null; secondary: string | null; flexible: boolean };
