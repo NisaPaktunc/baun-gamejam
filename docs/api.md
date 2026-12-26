@@ -3,13 +3,16 @@
 Otomatik üretilir: `node scripts/api-doc.mjs > docs/api.md`.
 
 Uygulama iki tür giriş noktası sunar: **HTTP route'ları** (`src/app/api/**`) ve **server action / servis fonksiyonları** (`src/modules/**`).
-Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanıcı) alır, girdiyi Zod ile doğrular ve yetkiyi sunucuda kontrol eder.
+Kullanıcı adına çalışan servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanıcı) alır, girdiyi Zod ile doğrular ve yetkiyi sunucuda kontrol eder. İstisnalar: giriş öncesi işlemler (giriş, girişsiz başvuru, şifre sıfırlama), zamanlanmış işler (yalnızca `/api/cron` çağırır) ve saf yardımcı fonksiyonlar.
+Hatalar `{ "error": "…" }` gövdesi ve uygun durum koduyla döner: 401 giriş gerekli, 403 yetki yok, 404 bulunamadı, 409 çakışma, 422 geçersiz girdi, 429 çok fazla deneme.
 
 ## HTTP route'ları
 
 | Yöntem | Yol | Açıklama |
 |---|---|---|
 | GET | `/api/files/{id}` | Dosya indirme (özel dosyalar yalnızca yetkiliye, `attachment` + sandbox CSP; videoda `Range` desteği) |
+| POST | `/api/uploads` | 4 MB'ı aşan dosya için parçalı yükleme başlatır: `{ name, size }` → `{ id }` (ziyaretçi en fazla 10 MB; hız sınırlı) |
+| PUT | `/api/uploads/{id}?i={sıra}` | Dosyanın bir parçasını (ham bayt, en fazla 3 MB) geçici saklar; yalnızca yüklemeyi başlatan |
 | GET | `/api/export/{rapor, rapor-pdf, basvurular, butce, hakedis}?event={id}` | CSV ve PDF dışa aktarma (yetki serviste) |
 | GET | `/api/certificates/{id}/pdf` | Belge PDF'i (sahibi veya organizatör) |
 | GET | `/api/play/{imzalı-token}/{dosya}` | HTML5 oyun dosyası (sandbox CSP, opak köken) |
@@ -215,6 +218,14 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 |---|---|
 | `optimizeImage` | Yüklenen görseli yeniden kodlar: en fazla 1920 px, WebP. Yeniden kodlama konum (GPS) dahil tüm EXIF bilgisini ve dosyaya eklenmiş yabancı içeriği atar; yön bilgisi uygulanır. |
 
+### `modules/files/upload.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `startUpload` | Parçalı yükleme başlatır. Girişsiz başvuran da transkript yükleyebildiği için oturum zorunlu değildir; ziyaretçi transkript boyutuyla ve IP başına istek sayısıyla sınırlanır. Dosya içeriği, form gönderilince `storeValidatedFile` içinde doğrulanır; o ana kadar hiçbir yerden okunamaz. |
+| `putChunk` | — |
+| `formFiles` | Form alanındaki dosyaları okur: doğrudan gönderilen dosya ya da önceden parçalı yüklenmiş dosyanın kimliği. |
+
 ### `modules/jam/game.service.ts`
 
 | Fonksiyon | Açıklama |
@@ -267,7 +278,7 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 
 | Fonksiyon | Açıklama |
 |---|---|
-| `purgeExpiredData` | Zamanlanmış temizlik: süresi dolan oturum, token ve hız sınırı sayaçları ile sonuçlarının üzerinden bir yıl geçmiş arşiv etkinliklerinin transkript içerikleri silinir. Dosya kaydı (içeriksiz) kalır; aynı dosyayı kullanan güncel bir başvuru varsa dokunulmaz. |
+| `purgeExpiredData` | Zamanlanmış temizlik: süresi dolan oturum, token ve hız sınırı sayaçları, yarım kalan yüklemeler ile sonuçlarının üzerinden bir yıl geçmiş arşiv etkinliklerinin transkript içerikleri silinir. Dosya kaydı (içeriksiz) kalır; aynı dosyayı kullanan güncel bir başvuru varsa dokunulmaz. |
 
 ### `modules/media/media.service.ts`
 

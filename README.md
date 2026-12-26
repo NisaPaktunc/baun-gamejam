@@ -6,7 +6,7 @@ Balıkesir Üniversitesi kamp ve Game Jam etkinliklerinin **başvurudan arşive*
 |---|---|
 | Canlı uygulama | https://baun-gamejam.vercel.app |
 | Teknoloji | Next.js 16 (App Router) · TypeScript (strict) · PostgreSQL 16 · Prisma 7 · Zod · Tailwind · Vitest |
-| Dokümanlar | [Mimari](docs/architecture.md) · [ER diyagramı](docs/er-diagram.md) · [Yetki matrisi](docs/authorization-matrix.md) · [API](docs/api.md) · [Tehdit analizi](docs/threat-model.md) · [Kabul testleri](docs/acceptance-tests.md) · [Test raporu](docs/test-report.md) · [Performans](docs/performance.md) · [Yedekleme](docs/backup.md) · [Sınırlılıklar](docs/limitations.md) · **[Demo rehberi](docs/demo.md)** |
+| Dokümanlar | [Mimari](docs/architecture.md) · [ER diyagramı](docs/er-diagram.md) · [Yetki matrisi](docs/authorization-matrix.md) · [API](docs/api.md) · [Tehdit analizi](docs/threat-model.md) · [Güvenlik raporu](docs/security-report.md) · [Kabul testleri](docs/acceptance-tests.md) · [Test raporu](docs/test-report.md) · [Performans](docs/performance.md) · [Yedekleme](docs/backup.md) · [Sınırlılıklar](docs/limitations.md) · [Gereksinim karşılığı](docs/requirements.md) · [Teslim listesi](docs/delivery.md) · **[Demo rehberi](docs/demo.md)** |
 
 ## Özellikler (Gereksinim 01–20)
 
@@ -61,12 +61,18 @@ Tüm demo hesapların şifresi seed sırasında verilen `SEED_DEMO_PASSWORD` de�
 | `npm run db:migrate` · `db:seed` | Migrasyon oluşturma · örnek veri |
 | `node scripts/erd.mjs > docs/er-diagram.md` | ER diyagramını yeniden üret |
 | `node scripts/api-doc.mjs > docs/api.md` | API dokümanını yeniden üret |
+| `npx tsx scripts/authz-matrix.ts > docs/authorization-matrix.md` | Yetki matrisini koddan yeniden üret (`.env` gerekir) |
+| `node scripts/test-report.mjs` | Test raporu (kullanımı dosyanın başında) |
+| `node scripts/security-check.mjs` | Çalışan yerel üretim derlemesinde güvenlik kontrolleri (kullanımı dosyanın başında) |
+| `node scripts/perf.mjs` | Yük ölçümü |
+| `node scripts/live-check.mjs` | Canlı siteyi her demo hesabıyla dener (kullanımı dosyanın başında) |
 
 ## Ortam değişkenleri
 
 | Değişken | Zorunlu | Açıklama |
 |---|---|---|
 | `DATABASE_URL` | ✓ | PostgreSQL bağlantısı |
+| `DATABASE_URL_UNPOOLED` | Neon | Migrasyonlar için havuzsuz bağlantı (yoksa `DATABASE_URL` kullanılır) |
 | `APP_URL` | ✓ | Uygulamanın kök adresi (e-posta bağlantıları, QR) |
 | `SESSION_SECRET` | ✓ | ≥32 karakter; oyun oynatma bağlantılarını imzalar |
 | `CRON_SECRET` | üretim | `/api/cron` için Bearer anahtarı |
@@ -87,6 +93,8 @@ Gizli değerler yalnızca ortam değişkenlerinde tutulur; `.env*` dosyaları de
 4. `vercel.json` cron'u `/api/cron`'u günde bir çağırır; 10 dakikalık sıklık için `.github/workflows/cron.yml` kullanılır (repo secret: `APP_URL`, `CRON_SECRET`; repo değişkeni `CRON_ENABLED=true`).
 5. İlk kurulumda bir kez `npm run db:seed` (veya yalnızca yönetici hesabı) çalıştırın.
 
+Örnek veriyi canlıya elle yüklemek için GitHub’da Actions › **Demo verisi yükle (elle)** iş akışı vardır (repo secret: `PROD_DATABASE_URL`, `SEED_DEMO_PASSWORD`). Demo hesaplarını ve örnek etkinlikleri sıfırlar.
+
 Ortamlar: geliştirme (`.env`), test (CI'da izole `postgres:16`), üretim (Vercel ortam değişkenleri).
 
 ## Klasör yapısı
@@ -96,6 +104,7 @@ src/app/        Sayfalar, route handler'lar, server action'lar (yalnızca giriş
 src/modules/    İş mantığı: <modül>/*.service.ts (kural + yetki), *.schema.ts (Zod)
 src/lib/        Ortak: db, env, errors, authz, audit, rate-limit, crypto, csv
 prisma/         Şema, migrasyonlar, seed
-tests/          unit/ (saf fonksiyonlar) · integration/ (gerçek DB ile servisler)
+tests/          unit/ (saf fonksiyonlar) · integration/ (gerçek DB ile servisler) · e2e/ (tarayıcı akışları)
+scripts/        Belge, rapor ve ölçüm üreten betikler
 docs/           Teknik belgeler
 ```

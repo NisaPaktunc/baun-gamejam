@@ -722,4 +722,19 @@ erDiagram
     Bytes data
     DateTime createdAt
   }
+  User ||--o{ PendingUpload : "user"
+  PendingUpload {
+    String id PK
+    String userId FK "nullable"
+    String name
+    Int size
+    DateTime expiresAt
+    DateTime createdAt
+  }
+  PendingUpload ||--o{ UploadChunk : "upload"
+  UploadChunk {
+    String uploadId FK
+    Int index
+    Bytes data
+  }
 ```

@@ -9,6 +9,11 @@
 - **Zararlı dosya taraması:** İçerik imzası, PDF aktif içerik ve zip boyut kontrolü yapılır; görseller yeniden kodlanır. Antivirüs (ör. ClamAV) entegrasyonu yoktur.
 - **Video:** Yüklenen video yeniden kodlanmaz; MP4 (H.264) her tarayıcıda oynar.
 - **İçerik güvenliği politikası:** Sayfalar kısmen statik üretildiği için satır içi betiklere (`unsafe-inline`) izin verilir; betik, çerçeve ve bağlantı kaynakları yine uygulamanın kendisiyle sınırlıdır.
+- **Zamanlanmış işler:** Vercel'in cron'u günde bir çalışır. `.github/workflows/cron.yml` etkinleştirilmezse süresi dolan davetler, hatırlatmalar ve planlı duyurular bir güne kadar gecikebilir. Jam temasının açılması cron'a bağlı değildir, saat her istekte kontrol edilir.
+- **Hız sınırı ve IP:** IP bazlı sınır `X-Forwarded-For` başlığının ilk değerini kullanır. Başka bir sunucuda çalıştırılırsa, önündeki ters vekilin bu başlığı istemciden geldiği gibi geçirmeyip kendisinin yazması gerekir. E-posta bazlı giriş sınırı ve hesap kilidi IP'den bağımsızdır.
+- **İki adımlı giriş yok:** Yönetici ve organizatör hesapları yalnızca parola ve hesap kilidiyle korunur.
+- **Oyunların kaynağı:** `GAME_ORIGIN` tanımlı değilse oyunlar aynı alan adından, `sandbox` politikasıyla (opak köken) sunulur. Ayrı alan adı ek bir koruma katmanı olur.
+- **Performans ölçümü:** Tek makinede ve ağ gecikmesi olmadan yapılmıştır; canlı ortamın kapasitesini göstermez.
 - **Bağımlılık:** `mysql2` (yalnızca Prisma CLI içinden gelir, uygulama kullanmaz) güvenlik uyarısı nedeniyle `package.json` › `overrides` ile yamalı sürüme sabitlenmiştir.
 
 ## Veri saklama

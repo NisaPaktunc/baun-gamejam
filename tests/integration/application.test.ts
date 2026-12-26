@@ -63,6 +63,17 @@ describe("başvuru", () => {
       eventId, studentNo, fullName: "Sentetik Öğrenci", phone: "05551234567", departmentId, grade: 2, gpa: 3.2, category: "PROGRAMMER", transcriptFileId: fileId,
     })).rejects.toMatchObject({ code: "CONFLICT" });
   });
+  it("aynı kişinin eş zamanlı 5 başvurusundan yalnızca biri kaydedilir", async () => {
+    const u = await makeUser();
+    users.push(u.id);
+    const p = (await loadPrincipal(u.id))!;
+    const f = await uploadFile(p, "transcript", { name: "transkript.pdf", data: PDF });
+    const body = { eventId, studentNo: String(Math.floor(1e10 + Math.random() * 9e10)), fullName: "Sentetik Öğrenci", phone: "05551234567", departmentId, grade: 2, gpa: 3.2, category: "PROGRAMMER", transcriptFileId: f.id };
+    const r = await Promise.allSettled(Array.from({ length: 5 }, () => appSvc.submitApplication(p, body)));
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    for (const x of r) if (x.status === "rejected") expect(x.reason).toMatchObject({ code: "CONFLICT" });
+    expect(await db.application.count({ where: { eventId, userId: u.id } })).toBe(1);
+  });
   it("başvuru süresi bitince veya karar verilince başvuru düzenlenemez", async () => {
     const eid = await newEvent();
     const a = await applicant(eid);

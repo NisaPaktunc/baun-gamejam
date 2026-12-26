@@ -1,5 +1,13 @@
 # Sürüm notları
 
+## Yayımlanmamış — Teslim hazırlığı
+- 4 MB'ı aşan dosyalar parça parça yüklenir; 10 MB'lık transkript canlı sitede de çalışır. Ara sıra donan başvuru formu düzeltildi.
+- Canlı siteyi her demo hesabıyla deneyen betik ve iş akışı.
+- Yeni: güvenlik raporu, tekrarlanabilir güvenlik kontrolü betiği, teslim listesi ve gereksinim karşılık tablosu; test raporunda uçtan uca testler.
+- Yedekleme belgesi gerçek geri yükleme denemesiyle güncellendi; çalışmayan `pg_dump` komutu düzeltildi.
+- Düzeltme: API'ye biçimi bozuk kimlik gönderilince sunucu hatası yerine 422 dönüyor.
+- Test: eş zamanlı başvuru ve eş zamanlı oyun teslimi.
+
 ## 0.13.0 — Sadeleştirme
 - Başvuru takibi: girişsiz başvuran, e-postasındaki kişisel bağlantıyla (`/basvuru-takip`) durumunu görür ve son tarihe kadar bilgilerini düzeltir. Yedek listeye alınana artık e-posta gider.
 - Menü: her rolde en fazla 4 ana öğe ve "Diğer"; okunmamış bildirim sayısı görünür; telefonda ekrana sığar. Ziyaretçi menüsü ana sayfada da var.
