@@ -69,5 +69,5 @@ async function List() {
 }
 
 export default function Page() {
-  return <PageShell eyebrow="Kontrol odası" title="Etkinlik yönetimi"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><List /></Suspense></PageShell>;
+  return <PageShell title="Etkinlik yönetimi"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><List /></Suspense></PageShell>;
 }

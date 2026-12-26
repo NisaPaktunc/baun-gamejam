@@ -33,7 +33,7 @@ async function Teams({ params }: { params: Promise<{ slug: string }> }) {
             {b.preview.teams.map((members, i) => (
               <li key={i} className="pixel-corners bg-bg-2 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-pixel text-xs text-lime">Takım {i + 1}</p>
+                  <p className="text-xs font-semibold text-lime">Takım {i + 1}</p>
                   {b.preview!.insights[i] && <Badge tone={b.preview!.insights[i].score >= 70 ? "lime" : b.preview!.insights[i].score >= 40 ? "violet" : "muted"}>Uyum {b.preview!.insights[i].score}</Badge>}
                 </div>
                 <ul className="mt-2 space-y-1 text-sm">{members.map((m) => (

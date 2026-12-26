@@ -59,7 +59,7 @@ async function Content({ params }: { params: Promise<{ slug: string }> }) {
         <Table head={["Kişi", "Tür", "Seri no", "Tarih", "Durum"]} empty="Henüz belge düzenlenmedi."
           rows={certs.map((c) => [c.user.fullName, `${CERT[c.type]}${c.detail ? ` · ${c.detail}` : ""}`, <Link key="s" href={`/belge-dogrula/${c.serial}`} className="font-mono text-xs hover:text-lime">{c.serial}</Link>, fmtDay.format(c.issuedAt),
             c.revokedAt ? <span key="r"><Badge tone="danger">İptal</Badge><span className="block text-xs text-muted">{c.revokeReason}</span></span> : (
-              <details key="r"><summary className="cursor-pointer"><Badge tone="lime">Geçerli</Badge> <span className="font-pixel text-xs text-muted">iptal et</span></summary>
+              <details key="r"><summary className="cursor-pointer"><Badge tone="lime">Geçerli</Badge> <span className="text-xs font-semibold text-muted">iptal et</span></summary>
                 <MiniForm action={revokeAction} submit="İptal et" ghost confirm="Belge iptal edilsin mi? Doğrulama sayfası geçersiz gösterecek." className="mt-2 flex gap-2">
                   <input type="hidden" name="certificateId" value={c.id} /><input name="reason" required minLength={5} placeholder="Gerekçe" className={`${inputCls} w-48!`} aria-label="Gerekçe" />
                 </MiniForm></details>)])} />

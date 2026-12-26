@@ -7,7 +7,7 @@ import { Badge, Empty, Panel, ROLE_TR, fmtDate, inputCls } from "@/components/ui
 import { emailTemplates, outboxStatus } from "@/modules/notify/notify.service";
 import { announceAction, emailTemplateAction, resetTemplateAction, retryEmailsAction } from "../actions";
 
-const TPL_TR: Record<string, string> = { "application.received": "Başvuru alındı", "application.accepted": "Başvuru kabul edildi", "application.rejected": "Başvuru reddedildi", announcement: "Duyuru", "staff.invited": "Ekip daveti" };
+const TPL_TR: Record<string, string> = { "application.received": "Başvuru alındı", "application.accepted": "Başvuru kabul edildi", "application.waitlisted": "Yedek listeye alındı", "application.rejected": "Başvuru reddedildi", announcement: "Duyuru", "staff.invited": "Ekip daveti" };
 
 async function Announcements({ params }: { params: Promise<{ slug: string }> }) {
   const p = await getPrincipal();
@@ -39,7 +39,7 @@ async function Announcements({ params }: { params: Promise<{ slug: string }> }) 
               {a.sendEmail && <Badge tone={a.deliveredAt ? "lime" : "muted"}>{a.deliveredAt ? "E-posta gitti" : "E-posta sırada"}</Badge>}
             </div>
             <p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-muted">{a.body}</p>
-            <p className="mt-2 font-pixel text-[0.6rem] uppercase text-muted">{a.audience.map((r) => ROLE_TR[r]).join(" · ")}</p>
+            <p className="mt-2 text-xs font-semibold text-muted">{a.audience.map((r) => ROLE_TR[r]).join(" · ")}</p>
           </article>
         ))}
       </section>

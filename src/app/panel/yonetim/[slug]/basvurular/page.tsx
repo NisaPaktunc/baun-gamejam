@@ -45,7 +45,7 @@ async function Applications({ params, searchParams }: { params: Promise<{ slug: 
         </MiniForm>
       </div>
 
-      <p className="font-pixel text-xs text-muted">{list.total} başvuru · sayfa {list.page}/{pages}</p>
+      <p className="text-xs font-semibold text-muted">{list.total} başvuru · sayfa {list.page}/{pages}</p>
       {!list.items.length ? <Empty>Bu filtreye uyan başvuru yok.</Empty> : (
         <ul className="space-y-2">
           {list.items.map((a) => (

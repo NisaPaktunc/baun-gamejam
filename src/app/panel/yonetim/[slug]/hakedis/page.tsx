@@ -60,7 +60,7 @@ async function Content({ params }: { params: Promise<{ slug: string }> }) {
                   <MiniForm action={payoutStatusAction} submit={x.status === "PENDING" ? "Onayla" : "Ödendi işaretle"} ghost className="flex"><input type="hidden" name="payoutId" value={x.id} /><input type="hidden" name="status" value={x.status === "PENDING" ? "APPROVED" : "PAID"} /></MiniForm>
                 )}
                 {x.status !== "PAID" && (
-                  <details><summary className="cursor-pointer font-pixel text-xs text-lavender">Süre düzelt</summary>
+                  <details><summary className="cursor-pointer text-xs font-semibold text-lavender">Süre düzelt</summary>
                     <MiniForm action={correctPayoutAction} submit="Düzelt" ghost className="mt-2 flex flex-wrap gap-2">
                       <input type="hidden" name="payoutId" value={x.id} />
                       <input name="newMinutes" type="number" min={0} max={720} defaultValue={x.approvedMinutes} className={`${inputCls} w-24!`} aria-label="Yeni dakika" />
