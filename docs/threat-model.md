@@ -1,6 +1,6 @@
 # Tehdit analizi
 
-Yöntem: varlıklar → güven sınırları → STRIDE tehditleri → kontroller → doğrulayan test. Referans: OWASP ASVS 4.0 ve OWASP Cheat Sheet Series.
+Yöntem: varlıklar → güven sınırları → STRIDE tehditleri → kontroller → doğrulayan test. Referans: OWASP ASVS ve OWASP Cheat Sheet Series. Kontrollerin sonuçları: [güvenlik raporu](security-report.md).
 
 ## Varlıklar
 
@@ -35,7 +35,7 @@ Yöntem: varlıklar → güven sınırları → STRIDE tehditleri → kontroller
 | I | Jam temasının erken okunması | Açıklama öncesi sorgu tema alanını hiç seçmez | Kabul 11 |
 | I | Arşivde kişisel veri | Arşiv sorgusu yalnız ad-soyad/rol seçer (açık seçim listesi) | `community.test.ts` |
 | I | Hata mesajında iç bilgi | `toSafeError`; loglarda kişisel veri yok | `errors.test.ts` |
-| **D**oS | Toplu başvuru/oy/yorum | DB tabanlı hız sınırı; sayfalama ve üst sınırlar; dosya boyutu ve kullanıcı kotası | — |
+| **D**oS | Toplu başvuru/oy/yorum | DB tabanlı hız sınırı; sayfalama ve üst sınırlar; dosya boyutu ve kullanıcı kotası | `jam.test.ts` (oy), [güvenlik kontrolleri](security-checks.md) (giriş) |
 | **E**levation of privilege | Organizatörün başka etkinlikte işlem yapması | Rol atamaları etkinlik kapsamlı; `can(p, perm, eventId)` | Kabul 07 |
 | E | Ayrılan üyenin erişiminin sürmesi | Takım alanı yetkisi üyelikten türetilir; rol kaldırılır | Kabul 12 |
 | E | Yüklenen HTML5 oyunun oturuma erişmesi | Oyun sunucuda çalışmaz; `CSP: sandbox allow-scripts` (allow-same-origin yok → opak köken); imzalı kısa ömürlü bağlantı; `GAME_ORIGIN` ile ayrı alan adı | Kabul 23 |
@@ -48,7 +48,7 @@ Yöntem: varlıklar → güven sınırları → STRIDE tehditleri → kontroller
 | A02 Kriptografi | Argon2id, SHA-256 token özetleri, HMAC imzalı oynatma ve başvuru takip bağlantıları, HSTS |
 | A03 Enjeksiyon | Prisma parametreli sorgular; ham SQL yalnızca tagged template; React otomatik kaçışlama; e-posta HTML kaçışlama ve başlık enjeksiyonu engeli; CSV formül enjeksiyonu kaçışlama |
 | A04 Güvensiz tasarım | Outbox, koşullu güncellemeler, durum makineleri |
-| A05 Yanlış yapılandırma | Güvenlik başlıkları (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), `poweredByHeader: false` |
+| A05 Yanlış yapılandırma | İçerik güvenliği politikası (CSP) ve güvenlik başlıkları (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), `poweredByHeader: false` |
 | A06 Bileşenler | CI'da `npm audit --audit-level=high`; bilinen açık override ile kapatıldı |
 | A07 Kimlik doğrulama | Hız sınırı, kilit, oturum iptali, e-posta doğrulama |
 | A08 Bütünlük | Sertifika doğrulama, sürümlü teslim, denetim kaydı |

@@ -95,6 +95,15 @@ describe("Game Jam", () => {
     await game.finalizeVersion(parts[0], gameId, v1);
     await expect(jam.createTask(parts.find((x) => !x.roles.length) ?? org, { teamId, title: "x" })).rejects.toBeTruthy();
   });
+  it("eş zamanlı teslimlerde sürüm numaraları çakışmaz ve atlamaz", async () => {
+    const before = await db.gameVersion.count({ where: { gameId } });
+    const r = await Promise.allSettled(Array.from({ length: 3 }, () => game.submitVersion(parts[0], { gameId })));
+    const saved = r.filter((x) => x.status === "fulfilled").length;
+    for (const x of r) if (x.status === "rejected") expect(x.reason).toMatchObject({ code: "CONFLICT" });
+    expect(saved).toBeGreaterThan(0);
+    const versions = (await db.gameVersion.findMany({ where: { gameId }, orderBy: { version: "asc" } })).map((v) => v.version);
+    expect(versions).toEqual(Array.from({ length: before + saved }, (_, i) => i + 1));
+  });
   it("ayrılan üye takım alanına erişemez (kabul testi 12)", async () => {
     const t = (await team.myTeam(parts[0], eventId))!;
     const leaver = t.members.find((m) => m.userId !== parts[0].id)!.userId;

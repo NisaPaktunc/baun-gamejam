@@ -26,3 +26,7 @@
 | 22 | İptal edilen belge geçersizdir | `community.test.ts` › sertifika |
 | 23 | HTML5 oyun izoledir | `unit/play.test.ts`, `community.test.ts` › HTML5 derleme |
 | 24 | Eş zamanlı oylar tutarlı kalır | `jam.test.ts` › eş zamanlı oylar |
+
+Dosya adları `tests/integration/` altındadır, `unit/` ile başlayanlar `tests/unit/` altında. Son çalıştırmanın sonuçları: [test raporu](test-report.md).
+
+Bölüm 25'in istediği eş zamanlı başvuru ve teslim: `application.test.ts` › aynı kişinin eş zamanlı 5 başvurusu, `jam.test.ts` › eş zamanlı teslimlerde sürüm numaraları.

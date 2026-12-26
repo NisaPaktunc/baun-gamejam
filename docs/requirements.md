@@ -1,4 +1,42 @@
-# Gereksinim özeti (kaynak: dönem projesi PDF)
+# Gereksinimler ve karşılıkları
+
+Kaynak: dönem projesi ödev metni. İlk tablo her maddenin kodda, ekranda ve testte nerede olduğunu gösterir; altında maddelerin özeti vardır. Bilinen eksik ve kısıtlar: [sınırlılıklar](limitations.md).
+
+## Nerede?
+
+Servisler `src/modules/` altındadır. Organizatör ekranları `/panel/yonetim/[etkinlik]/…` adresindedir.
+
+| No | Konu | Servis | Ekran | Test |
+|---|---|---|---|---|
+| 01 | Kullanıcı ve yetki | `users`, `auth`, `src/lib/authz.ts` | `/panel/kullanicilar`, `/panel/profil` | `auth`, `authz` |
+| 02 | Etkinlik ve tema | `event` | `ayarlar`, `/etkinlik/[slug]` | `event`, `unit/event-settings` |
+| 03 | Başvuru | `application`, `faculty` | `/etkinlik/[slug]/basvuru`, `/basvuru-takip`, `/panel/basvurularim` | `application` |
+| 04 | Değerlendirme ve seçim | `application` | `basvurular` | `application`, `unit/application-logic` |
+| 05 | Kabul ve katılım | `application`, `notify` | `/aktivasyon`, `/panel/basvurularim` | `application`, `auth`, `delivery` |
+| 06 | Eğitim kampı | `training` | `egitim-juri`, `/panel/egitim`, `/panel/kamp` | `training` |
+| 07 | Hakediş | `training/payout` | `hakedis`, `/panel/egitim` | `training` |
+| 08 | Yoklama | `training/attendance` | `/panel/egitim/[id]`, `/yoklama` | `training`, uçtan uca QR akışı |
+| 09 | Yaratıcı girdiler | `team/creative` | `/panel/kamp` | `jam` |
+| 10 | Takım oluşturma | `team` | `takimlar`, `/panel/takim` | `unit/team-builder`, `jam` |
+| 11 | Game Jam süreci | `jam` | `jam`, `/panel/takim` | `jam` |
+| 12 | Teslim ve yayın | `jam/game`, `play` | `/panel/takim`, `sonuclar`, `/oyun/[slug]` | `jam`, `unit/play`, `community` |
+| 13 | Jüri ve oylama | `jury` | `/panel/juri`, `sonuclar`, `/oyun/[slug]` | `jam` |
+| 14 | Duyuru ve bildirim | `announce`, `notify` | `duyurular`, `/panel/bildirimler` | `community`, `delivery` |
+| 15 | Medya | `media` | `/galeri`, `/galeri/duvar/[slug]`, `medya` | `community` |
+| 16 | Sertifika | `certificate` | `sonuclar`, `/panel/sertifikalar`, `/belge-dogrula/[seri]` | `community` |
+| 17 | Sponsor ve bütçe | `budget`, `event` | `butce`, `ayarlar` | `community` |
+| 18 | Arşiv | `archive` | `/etkinlikler`, `/etkinlik/[slug]` | `community` |
+| 19 | İstatistik ve rapor | `report` | Özet, `/panel/yonetim` | `delivery`, `demo-screens` |
+| 20 | Yapılandırma | `event/settings.schema.ts` | `ayarlar`, `egitim-juri` | `unit/event-settings`, `event` |
+| 21 | Mimari ve veritabanı | | [mimari](architecture.md), [ER](er-diagram.md), [yedekleme](backup.md) | `db-constraints` |
+| 22 | Kimlik ve yetki | `auth` | [yetki matrisi](authorization-matrix.md) | `auth`, `authz` |
+| 23 | Web ve API güvenliği | `src/lib/`, `next.config.ts` | [güvenlik raporu](security-report.md) | [güvenlik kontrolleri](security-checks.md) |
+| 24 | Dosya ve kişisel veri | `files`, `maintenance` | [güvenlik raporu](security-report.md), [saklama](limitations.md#veri-saklama) | `unit/files`, `storage`, `delivery` |
+| 25 | Arayüz, performans, test | | [performans](performance.md), [test raporu](test-report.md) | `tests/e2e` |
+| 26 | Kabul testleri | | [kabul testleri](acceptance-tests.md) | 24 maddenin tamamı |
+| 27 | Teslim | | [teslim listesi](delivery.md) | |
+
+## Özet
 
 01 Kullanıcı/yetki: sistem yöneticisi, organizatör, eğitmen, yardımcı eğitmen, jüri, katılımcı, başvuru sahibi, ziyaretçi; çoklu rol, etkinlik bazlı yetki; profil, aktif/pasif, şifre değiştirme/sıfırlama.
 02 Etkinlik/tema: taslak/yayın/arşiv, aynı yıl çoklu etkinlik, ayar kopyalama; aşamalar, programcı/tasarımcı kontenjanı; logo/kapak/renk/font/düzen, sponsor, SSS, geri sayım, ön izleme; eski temalar korunur.
@@ -25,5 +63,5 @@
 23 Web/API: SQLi, XSS, CSRF, IDOR, doğrulama, rate limit, HTTPS, güvenlik başlıkları, gizli anahtar yok, güvenli hata, denetim kaydı.
 24 Dosya/veri: tür/içerik/boyut kontrolü, güvenli ad, kota, özel/genel ayrımı, transkript yetkili erişim, oyunlar ana sunucuda çalışmaz, saklama/silme politikası, sentetik veri.
 25 UI/test: modern, mobil, rol panelleri, açık/koyu, erişilebilirlik, durum ekranları; sayfalama, sunucu filtre, önbellek; birim/entegrasyon/E2E, performans testi.
-26 Kabul testleri 01–24 (bkz. PDF bölüm 26) — her biri otomatik testle karşılanacak.
+26 Kabul testleri 01–24 (bkz. PDF bölüm 26) — her biri otomatik testle karşılanır.
 27 Teslim: GitHub (anlamlı commit, branch), README, kurulum, mimari, ER, yetki matrisi, API, tehdit analizi, test raporu; canlı HTTPS, demo hesaplar, 3+ örnek etkinlik (açık / eğitim-yarışma / arşiv).

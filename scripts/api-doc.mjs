@@ -5,7 +5,8 @@ import path from "node:path";
 const root = new URL("../src/", import.meta.url).pathname;
 const out = ["# API", "", "Otomatik üretilir: `node scripts/api-doc.mjs > docs/api.md`.", "",
   "Uygulama iki tür giriş noktası sunar: **HTTP route'ları** (`src/app/api/**`) ve **server action / servis fonksiyonları** (`src/modules/**`).",
-  "Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanıcı) alır, girdiyi Zod ile doğrular ve yetkiyi sunucuda kontrol eder.", "",
+  "Kullanıcı adına çalışan servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanıcı) alır, girdiyi Zod ile doğrular ve yetkiyi sunucuda kontrol eder. İstisnalar: giriş öncesi işlemler (giriş, girişsiz başvuru, şifre sıfırlama), zamanlanmış işler (yalnızca `/api/cron` çağırır) ve saf yardımcı fonksiyonlar.",
+  "Hatalar `{ \"error\": \"…\" }` gövdesi ve uygun durum koduyla döner: 401 giriş gerekli, 403 yetki yok, 404 bulunamadı, 409 çakışma, 422 geçersiz girdi, 429 çok fazla deneme.", "",
   "## HTTP route'ları", "",
   "| Yöntem | Yol | Açıklama |", "|---|---|---|",
   "| GET | `/api/files/{id}` | Dosya indirme (özel dosyalar yalnızca yetkiliye, `attachment` + sandbox CSP; videoda `Range` desteği) |",
