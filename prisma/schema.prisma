@@ -55,6 +55,7 @@ model User {
   payouts       Payout[]
   certificates  Certificate[]
   files         FileObject[]     @relation("FileOwner")
+  uploads       PendingUpload[]
   avatar        Avatar?
 }
 
@@ -1216,4 +1217,30 @@ model StoredBlob {
   key       String   @id
   data      Bytes
   createdAt DateTime @default(now())
+}
+
+/// Tek isteğe sığmayan dosyanın parçalar hâlinde geçici yüklenmesi. Kimlik rastgeledir ve tek kullanımlıktır; form gönderilince silinir.
+model PendingUpload {
+  id        String   @id
+  userId    String?
+  name      String
+  size      Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user   User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks UploadChunk[]
+
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model UploadChunk {
+  uploadId String
+  index    Int
+  data     Bytes
+
+  upload PendingUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  @@id([uploadId, index])
 }

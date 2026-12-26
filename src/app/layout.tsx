@@ -20,8 +20,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${body.variable} ${display.variable} ${pixel.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <head><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head>
-      <body className="relative min-h-full flex flex-col">{children}</body>
+      <body className="relative min-h-full flex flex-col">
+        {/* Elle yazılan <head> React'in hidrasyonunu ara sıra sonsuz döngüye sokup sayfayı donduruyordu; tema betiği bu yüzden gövdenin başında. */}
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,3 +1,4 @@
+import { streamBody } from "@/lib/route";
 import { loadBuild, safeEntryPath, SANDBOX_HEADERS, verifyPlayToken } from "@/modules/play/play";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/play/[token]/[...path]">) {
@@ -8,5 +9,5 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/play/[token]/[.
   const files = await loadBuild(versionId);
   const data = files?.[entry.path];
   if (!data) return new Response("Not found", { status: 404 });
-  return new Response(new Uint8Array(data), { headers: { ...SANDBOX_HEADERS, "Content-Type": entry.mime } });
+  return new Response(streamBody(data), { headers: { ...SANDBOX_HEADERS, "Content-Type": entry.mime } });
 }
