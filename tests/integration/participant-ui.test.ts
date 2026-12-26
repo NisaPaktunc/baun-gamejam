@@ -21,6 +21,12 @@ describe("katılımcı ekran servisleri", () => {
   it("başvuru formu bağlamı açık dönemi ve boş başvuruyu döner; ziyaretçi de görür", async () => {
     const g = await applicationFormContext(null, slug);
     expect(g).toMatchObject({ open: true, canEdit: true, mine: null, guest: true, allowedEmailDomains: defaultEventSettings.application.allowedEmailDomains });
+    // Formdaki takım bileşimi yazısı sabit değil, etkinlik ayarından gelir.
+    const ev = await db.event.findUniqueOrThrow({ where: { slug } });
+    const settings = ev.settings as { teams: object };
+    await db.event.update({ where: { slug }, data: { settings: { ...settings, teams: { count: 1, programmersPerTeam: 3, designersPerTeam: 2 } } } });
+    expect((await applicationFormContext(null, slug)).teams).toMatchObject({ programmersPerTeam: 3, designersPerTeam: 2 });
+    await db.event.update({ where: { slug }, data: { settings } });
     const c = await applicationFormContext(await loadPrincipal(u), slug);
     expect(c).toMatchObject({ open: true, canEdit: true, mine: null, guest: false });
   });
