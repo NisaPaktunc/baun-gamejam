@@ -4,13 +4,13 @@ import { applyAction, guestApplyAction, trackedApplyAction } from "./actions";
 import { CharacterPicker } from "./character-picker";
 
 type Ctx = {
-  eventId: string; maxMb: number; guest?: boolean; trackCode?: string; emailDomains?: string[];
+  eventId: string; maxMb: number; guest?: boolean; trackCode?: string; emailDomains?: string[]; teams: { programmersPerTeam: number; designersPerTeam: number };
   faculties: { name: string; departments: { id: string; name: string }[] }[];
   formFields: { key: string; label: string; type: string; required: boolean; options: unknown }[];
   mine: null | { id: string; studentNo: string; fullName: string; phone: string; departmentId: string; grade: number; gpa: number; category: string; flexibleRole: boolean; skillLevel: string | null; primaryArchetype: string | null; secondaryArchetype: string | null; teamFitConsentAt: Date | null; transcriptFileId: string; githubUrl: string | null; portfolioUrl: string | null; experience: string | null; technologies: string | null; motivation: string | null; extra: Record<string, string> };
 };
 
-export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, guest = false, trackCode, emailDomains = [] }: Ctx) {
+export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, guest = false, trackCode, emailDomains = [], teams }: Ctx) {
   const deps = faculties.flatMap((f) => f.departments.map((d) => ({ value: d.id, label: `${f.name} · ${d.name}` })));
   return (
     <ActionForm action={trackCode ? trackedApplyAction : guest ? guestApplyAction : applyAction}>
@@ -33,7 +33,7 @@ export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, g
           </fieldset>
           <fieldset className="grid gap-4 md:grid-cols-2">
             <legend className="mb-1 font-display text-xl font-bold">2 · Jam&apos;deki rolün</legend>
-            <p className="text-sm text-muted md:col-span-2">Takımlar 1 tasarımcı + 2 yazılımcıdan oluşur. Bölümün ne olursa olsun, Jam&apos;de yapmak istediğin işi seç.</p>
+            <p className="text-sm text-muted md:col-span-2">Takımlar {teams.designersPerTeam} tasarımcı + {teams.programmersPerTeam} yazılımcıdan oluşur. Bölümün ne olursa olsun, Jam&apos;de yapmak istediğin işi seç.</p>
             <Field name="role" label="Jam'de ne yapmak istersin?" as="select" state={s} defaultValue={mine ? `${mine.category}${mine.flexibleRole ? "_FLEX" : ""}` : undefined}
               options={[{ value: "PROGRAMMER", label: "Yazılım" }, { value: "DESIGNER", label: "Tasarım (görsel, ses, oyun tasarımı)" }, { value: "PROGRAMMER_FLEX", label: "İkisi de olur, ağırlıklı yazılım" }, { value: "DESIGNER_FLEX", label: "İkisi de olur, ağırlıklı tasarım" }]} />
             <Field name="skillLevel" label="Bu roldeki seviyen" as="select" state={s} defaultValue={mine?.skillLevel ?? undefined}

@@ -480,6 +480,7 @@ export async function applicationFormContext(p: Principal | null, slug: string) 
     open, guest: !p,
     allowedEmailDomains: settings.application.allowedEmailDomains,
     quotas: settings.quotas,
+    teams: settings.teams,
     canEdit: open && (!mine || (mine.status === "SUBMITTED" && settings.application.allowUpdateUntilDeadline)),
     transcriptMaxMb: settings.application.transcriptMaxMb,
     faculties, formFields: e.formFields,
