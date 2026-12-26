@@ -1,22 +1,23 @@
 "use client";
 import { ActionForm, Field, Submit } from "@/components/form";
-import { applyAction, guestApplyAction } from "./actions";
+import { applyAction, guestApplyAction, trackedApplyAction } from "./actions";
 import { CharacterPicker } from "./character-picker";
 
 type Ctx = {
-  eventId: string; maxMb: number; guest?: boolean; emailDomains?: string[];
+  eventId: string; maxMb: number; guest?: boolean; trackCode?: string; emailDomains?: string[];
   faculties: { name: string; departments: { id: string; name: string }[] }[];
   formFields: { key: string; label: string; type: string; required: boolean; options: unknown }[];
   mine: null | { id: string; studentNo: string; fullName: string; phone: string; departmentId: string; grade: number; gpa: number; category: string; flexibleRole: boolean; skillLevel: string | null; primaryArchetype: string | null; secondaryArchetype: string | null; teamFitConsentAt: Date | null; transcriptFileId: string; githubUrl: string | null; portfolioUrl: string | null; experience: string | null; technologies: string | null; motivation: string | null; extra: Record<string, string> };
 };
 
-export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, guest = false, emailDomains = [] }: Ctx) {
+export function ApplicationForm({ eventId, maxMb, faculties, formFields, mine, guest = false, trackCode, emailDomains = [] }: Ctx) {
   const deps = faculties.flatMap((f) => f.departments.map((d) => ({ value: d.id, label: `${f.name} · ${d.name}` })));
   return (
-    <ActionForm action={guest ? guestApplyAction : applyAction}>
+    <ActionForm action={trackCode ? trackedApplyAction : guest ? guestApplyAction : applyAction}>
       {(s) => (
         <div className="space-y-8">
           <input type="hidden" name="eventId" value={eventId} />
+          {trackCode && <input type="hidden" name="kod" value={trackCode} />}
           {mine && <><input type="hidden" name="applicationId" value={mine.id} /><input type="hidden" name="existingTranscriptId" value={mine.transcriptFileId} /></>}
           <fieldset className="grid gap-4 md:grid-cols-2">
             <legend className="mb-3 font-display text-xl font-bold">1 · Kimlik ve iletişim</legend>

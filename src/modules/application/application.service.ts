@@ -10,8 +10,9 @@ import { assertEventWritable, parseSettings } from "@/modules/event/event.servic
 import { enqueueEmail } from "@/modules/notify/outbox";
 import { applicationSchema, decisionSchema, guestApplicationSchema, listFilterSchema, scoreSchema } from "./application.schema";
 import { rateLimit } from "@/lib/rate-limit";
-import { storeValidatedFile } from "@/modules/files/files.service";
+import { storeValidatedFile, uploadFile } from "@/modules/files/files.service";
 import { issueToken } from "@/modules/auth/token.repo";
+import { applicationIdFromTrackToken, statusUrl, trackToken } from "./track";
 
 type Tx = Prisma.TransactionClient;
 
@@ -82,7 +83,7 @@ export async function submitApplication(p: Principal | null, input: unknown) {
         data: { ...data, extra, email: user.email, userId: p.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
         select: { id: true, status: true },
       });
-      await enqueueEmail(user.email, "application.received", { name: data.fullName, event: event.name }, tx, event.id);
+      await enqueueEmail(user.email, "application.received", { name: data.fullName, event: event.name, url: statusUrl(app.id, true) }, tx, event.id);
       await audit({ actorId: p.id, eventId: event.id, action: "application.submit", entity: "Application", entityId: app.id }, tx);
       return app;
     });
@@ -119,10 +120,10 @@ export async function submitGuestApplication(input: unknown, transcript: { name:
         data: { ...data, extra, email, userId, transcriptFileId: file.id, gpa: new Prisma.Decimal(data.gpa.toFixed(2)) },
         select: { id: true, status: true },
       });
-      await enqueueEmail(email, "application.received", { name: data.fullName, event: event.name }, tx, event.id);
+      await enqueueEmail(email, "application.received", { name: data.fullName, event: event.name, url: statusUrl(app.id, false) }, tx, event.id);
       if (!existing) await audit({ actorId: userId, action: "user.register_guest", entity: "User", entityId: userId, ip: meta.ip }, tx);
       await audit({ actorId: userId, eventId: event.id, action: "application.submit_guest", entity: "Application", entityId: app.id }, tx);
-      return { ...app, eventSlug: event.slug };
+      return { ...app, eventSlug: event.slug, trackToken: trackToken(app.id) };
     });
   } catch (e) {
     await stored.remove();
@@ -149,6 +150,34 @@ export async function updateMyApplication(p: Principal | null, applicationId: st
     });
     if (r.count !== 1) throw new AppError("CONFLICT", "Başvuru başka bir oturumda değişti, sayfayı yenileyin.");
   });
+}
+
+/** Takip bağlantısının sahibi: yalnızca o başvuru. Hesabı (şifresi) olan kişi bağlantıyla değil giriş yaparak işlem yapar. */
+async function trackedApplication(token: string) {
+  const id = applicationIdFromTrackToken(token);
+  const app = id ? await db.application.findUnique({ where: { id }, select: { id: true, userId: true, transcriptFileId: true, status: true, submittedAt: true, category: true, fullName: true, event: { select: { slug: true, name: true, status: true } }, invitation: { select: { status: true, deadline: true } }, user: { select: { passwordHash: true, isActive: true } } } }) : null;
+  if (!app || !app.user.isActive) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
+  return { ...app, hasAccount: !!app.user.passwordHash, owner: { id: app.userId, roles: [] } satisfies Principal };
+}
+
+/** Girişsiz başvuru takibi: durum her zaman, form (kişisel veri) yalnızca hesabı olmayan sahibine ve düzenleme açıkken döner. */
+export async function trackApplication(token: string) {
+  const app = await trackedApplication(token);
+  const form = !app.hasAccount && app.event.status === "PUBLISHED" ? await applicationFormContext(app.owner, app.event.slug) : null;
+  return {
+    status: app.status, category: app.category, submittedAt: app.submittedAt, firstName: app.fullName.split(" ")[0],
+    event: { name: app.event.name, slug: app.event.slug }, invitation: app.invitation, hasAccount: app.hasAccount,
+    form: form?.canEdit ? form : null,
+  };
+}
+
+/** Takip bağlantısıyla güncelleme: kurallar (süre, durum, dosya sahipliği) girişli güncellemeyle aynıdır. */
+export async function updateTrackedApplication(token: string, input: Record<string, unknown>, transcript: { name: string; data: Buffer } | null, meta: { ip?: string | null }) {
+  await rateLimit(`guest-apply:${meta.ip ?? "?"}`, 10, 3600);
+  const app = await trackedApplication(token);
+  if (app.hasAccount) throw new AppError("FORBIDDEN", "Bu başvurunun bir hesabı var. Giriş yapıp panelden düzenle.");
+  const transcriptFileId = transcript ? (await uploadFile(app.owner, "transcript", transcript)).id : app.transcriptFileId;
+  await updateMyApplication(app.owner, app.id, { ...input, transcriptFileId });
 }
 
 export async function myApplications(p: Principal | null) {
@@ -303,7 +332,7 @@ const fmtDeadline = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "l
 export async function decide(p: Principal | null, input: unknown) {
   requireAuth(p);
   const d = decisionSchema.parse(input);
-  const app = await db.application.findUnique({ where: { id: d.applicationId }, select: { eventId: true, status: true, email: true, fullName: true, event: { select: { name: true } } } });
+  const app = await db.application.findUnique({ where: { id: d.applicationId }, select: { eventId: true, status: true, email: true, fullName: true, event: { select: { name: true } }, user: { select: { passwordHash: true } } } });
   if (!app) throw new AppError("NOT_FOUND", "Başvuru bulunamadı.");
   authorize(p, "application.review", app.eventId);
   await assertEventWritable(app.eventId);
@@ -311,9 +340,19 @@ export async function decide(p: Principal | null, input: unknown) {
     if (d.decision === "ACCEPTED") return acceptInTx(tx, d.applicationId, p.id, d.reason, true);
     if (app.status === "ACCEPTED") throw new AppError("CONFLICT", "Kabul edilmiş başvuru için önce davet süreci tamamlanmalı.");
     await tx.application.update({ where: { id: d.applicationId }, data: { status: d.decision, isReserve: d.decision === "WAITLISTED", manualOverride: true, decisionNote: d.reason } });
-    if (d.decision === "REJECTED") await enqueueEmail(app.email, "application.rejected", { name: app.fullName, event: app.event.name }, tx, app.eventId);
+    const url = statusUrl(d.applicationId, !!app.user.passwordHash);
+    if (d.decision === "REJECTED") await enqueueEmail(app.email, "application.rejected", { name: app.fullName, event: app.event.name, url }, tx, app.eventId);
+    if (d.decision === "WAITLISTED" && app.status !== "WAITLISTED") await enqueueEmail(app.email, "application.waitlisted", { name: app.fullName, event: app.event.name, url }, tx, app.eventId);
     await audit({ actorId: p.id, eventId: app.eventId, action: `application.${d.decision.toLowerCase()}`, entity: "Application", entityId: d.applicationId, meta: { reason: d.reason } }, tx);
   });
+}
+
+/** Yedeğe alır ve haber verir. Zaten yedekteyse (seçim yeniden kesinleştirildiyse) ikinci e-posta gitmez. */
+async function waitlistInTx(tx: Tx, appId: string, eventName: string) {
+  const r = await tx.application.updateMany({ where: { id: appId, status: { in: ["SUBMITTED", "UNDER_REVIEW"] } }, data: { status: "WAITLISTED", isReserve: true } });
+  if (r.count !== 1) return;
+  const app = await tx.application.findUniqueOrThrow({ where: { id: appId }, select: { email: true, fullName: true, eventId: true, user: { select: { passwordHash: true } } } });
+  await enqueueEmail(app.email, "application.waitlisted", { name: app.fullName, event: eventName, url: statusUrl(appId, !!app.user.passwordHash) }, tx, app.eventId);
 }
 
 /** Sıralamaya göre kontenjan kadar asil kabul edilir, kalanlar sıralı yedek listeye alınır. */
@@ -333,10 +372,9 @@ export async function finalizeSelection(p: Principal | null, eventId: string) {
       await db.$transaction((tx) => acceptInTx(tx, a.id, p!.id, null, false));
       result.accepted++;
     }
-    const rest = list.slice(free).map((a) => a.id);
-    if (rest.length) {
-      await db.application.updateMany({ where: { id: { in: rest } }, data: { status: "WAITLISTED", isReserve: true } });
-      result.waitlisted += rest.length;
+    for (const a of list.slice(free)) {
+      await db.$transaction((tx) => waitlistInTx(tx, a.id, event.name));
+      result.waitlisted++;
     }
   }
   await audit({ actorId: p!.id, eventId, action: "selection.finalize", entity: "Event", entityId: eventId, meta: result });
