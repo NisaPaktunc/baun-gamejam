@@ -407,6 +407,7 @@ erDiagram
     String logoFileId FK "nullable"
     String profile "nullable"
     String repoUrl "nullable"
+    String workspace "nullable"
     DateTime createdAt
   }
   Team ||--o{ TeamMember : "team"
@@ -721,5 +722,20 @@ erDiagram
     String key PK
     Bytes data
     DateTime createdAt
+  }
+  User ||--o{ PendingUpload : "user"
+  PendingUpload {
+    String id PK
+    String userId FK "nullable"
+    String name
+    Int size
+    DateTime expiresAt
+    DateTime createdAt
+  }
+  PendingUpload ||--o{ UploadChunk : "upload"
+  UploadChunk {
+    String uploadId FK
+    Int index
+    Bytes data
   }
 ```

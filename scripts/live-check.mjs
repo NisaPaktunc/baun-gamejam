@@ -65,6 +65,16 @@ const pages = await Promise.all(Object.entries(ACCOUNTS).map(async ([email, path
 const by = Object.fromEntries(pages);
 const org = by[`demo-organizator@${staff}`];
 if (org) {
+  // Demo verisi yeniden yüklenirse bu etkinliklerdeki gerçek başvurular da silinir; yalnızca sayısı yazılır.
+  for (const slug of ["game-jam-2027", "game-jam-2026", "game-jam-2025"]) {
+    await org.goto(`${base}/panel/yonetim/${slug}`);
+    const href = await org.locator("a[href*='/api/export/basvurular']").first().getAttribute("href", { timeout: 20_000 }).catch(() => null);
+    const csv = href ? await (await org.request.get(base + href)).text() : null;
+    if (csv === null) { problems.push(`${slug}: başvuru listesi okunamadı`); continue; }
+    const emails = csv.match(/[^\s;,"@]+@[^\s;,"]+/g) ?? [];
+    const real = new Set(emails.filter((e) => !e.startsWith("demo-")));
+    console.log(`${real.size ? "!" : "✓"} ${slug}: ${new Set(emails).size} başvuru, ${real.size} tanesi demo hesabı değil`);
+  }
   await org.goto(`${base}/panel/yonetim/game-jam-2026/duyurular`);
   await org.locator("h1").first().waitFor();
   console.log((await org.getByText(/SMTP/).count()) ? "! E-posta (SMTP) ayarı canlıda YOK: e-postalar kuyrukta bekliyor" : "✓ E-posta (SMTP) ayarı var");

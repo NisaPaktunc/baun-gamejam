@@ -318,7 +318,7 @@ test("rapor filtresi, çalışma alanı, tema yazı tipi ve yönetici işlem kay
   await org.check("input[name=activate]");
   await org.getByRole("button", { name: "Yeni tema sürümü oluştur" }).click();
   await expect.poll(async () => { await stu.goto("/etkinlik/game-jam-2026"); return stu.locator("h1").evaluate((e) => getComputedStyle(e).fontFamily); }).toMatch(/Merriweather/);
-  expect(await stu.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => /Merriweather/.test(f.family) && f.status === "loaded"); })).toBe(true);
+  await expect.poll(() => stu.evaluate(() => [...document.fonts].some((f) => /Merriweather/.test(f.family) && f.status === "loaded"))).toBe(true);
 
   const admin = await (await browser.newContext()).newPage();
   await login(admin, "demo-admin@balikesir.edu.tr");

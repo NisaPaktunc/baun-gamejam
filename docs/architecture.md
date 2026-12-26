@@ -38,6 +38,26 @@ flowchart LR
 | **DB tabanlı hız sınırı** | Sunucusuz ortamda bellek paylaşılmaz; atomik UPSERT ile doğru sayım. |
 | **Vitest + gerçek DB** | Kısıt ve eş zamanlılık davranışı ancak gerçek PostgreSQL'de doğrulanabilir. |
 
+## Ortamlar
+
+| Ortam | Veritabanı | Yapılandırma |
+|---|---|---|
+| Geliştirme | Yerel PostgreSQL | `.env` (depoya girmez) |
+| Test | CI'da her koşu için boş `postgres:16`; birim/entegrasyon ve uçtan uca testler ayrı veritabanlarında | `.github/workflows/ci.yml` |
+| Üretim | Yönetilen PostgreSQL (Neon) | Vercel ortam değişkenleri; migrasyonlar derlemede `prisma migrate deploy` ile uygulanır |
+
+`src/lib/env.ts` zorunlu değişkenleri açılışta doğrular; eksikse uygulama başlamaz.
+
+## Veri modeli
+
+71 tablo, 78 yabancı anahtar ([ER diyagramı](er-diagram.md)). Temel kararlar:
+
+- **Etkinlik merkezde:** Başvuru, eğitim, takım, oyun, jüri, bütçe ve belge kayıtları `eventId` taşır ya da bir etkinlik kaydına bağlıdır. Yeni etkinlik yeni satırlar demektir; geçmiş etkinliklerin satırları değişmez.
+- **Kişi ve rol ayrı:** `User` tek kayıttır; `RoleAssignment(userId, role, eventId)` aynı kişiye farklı etkinliklerde farklı roller verir.
+- **Normalizasyon:** Tekrarlanan bilgiler ayrı tablodadır (fakülte/bölüm, kriter/puan, takım/üye, oyun/sürüm). Bilinçli iki istisna vardır: başvurudaki ad, telefon ve sınıf başvuru anındaki haliyle saklanır; onaylı hakediş ücret tarifesinin kopyasını tutar. İkisi de geçmiş kaydın sonradan değişmemesi içindir.
+- **JSON yalnızca yapısı değişken olan alanlarda:** etkinlik ayarları, tema düzeni, dinamik form yanıtları ve anlık görüntüler (GitHub özeti, takım önerisi). `Event.settings` yazılırken Zod ile doğrulanır.
+- **Dosya içeriği kayıttan ayrı:** `FileObject` sahip, görünürlük ve özet bilgisini, depo sürücüsü içeriği tutar.
+
 ## Eş zamanlılık ve bütünlük desenleri
 
 | Senaryo | Çözüm |
@@ -48,6 +68,7 @@ flowchart LR
 | Davet yanıtı, durum geçişleri, jüri kilidi, hakediş durumu | Koşullu `updateMany` (beklenen eski durum `WHERE`'de) |
 | Başvuru güncelleme | İyimser kilit (`version` alanı) |
 | E-posta kuyruğu | `FOR UPDATE SKIP LOCKED` + `sendAfter` kiralama |
+| Eş zamanlı oyun teslimi | `UNIQUE (gameId, version)`; çakışan istek yeni sürüm numarasıyla yeniden denenir |
 | Global rol tekrarı (eventId NULL) | `UNIQUE … NULLS NOT DISTINCT` (migrasyonda) |
 
 ## Yapılandırma ilkesi (Gereksinim 20)
@@ -62,10 +83,10 @@ Kontenjanlar, öncelikler, devam eşiği, QR süresi, yaratıcı girdi türleri,
 
 ## Uzun işlemler ve harici servisler
 
-- E-posta, davet süresi, planlı duyuru ve hatırlatmalar istekte değil `/api/cron` üzerinden çalışır.
+- E-posta, davet süresi, planlı duyuru ve hatırlatmalar isteği bekletmez: `/api/cron` veya sayfa yanıtı gönderildikten sonra `runDueJobs` (`src/modules/maintenance/jobs.service.ts`) çalıştırır. Veritabanı sayacı ziyaretle tetiklenen çalışmayı 10 dakikada bire sınırlar; işler yinelenebilir olduğundan ikisi çakışsa da çift bildirim oluşmaz.
 - GitHub API 5 sn zaman aşımlı; hata durumunda `null` döner, akış devam eder.
 - SMTP hatasında üstel geri çekilme, 5 denemede `FAILED`, panelden yeniden kuyruk.
 
 ## Hata yönetimi
 
-Tüm iş hataları `AppError(code, message)`. `toSafeError` bilinmeyen hataları `500 / "Beklenmeyen bir hata"` olarak döner; ayrıntı ve yığın izi istemciye gitmez.
+Tüm iş hataları `AppError(code, message)`. `toSafeError` bilinmeyen hataları `500 / "Beklenmeyen bir hata"` olarak döner; ayrıntı ve yığın izi istemciye gitmez. Biçimi bozuk istekler `422` alır.

@@ -3,13 +3,16 @@
 Otomatik üretilir: `node scripts/api-doc.mjs > docs/api.md`.
 
 Uygulama iki tür giriş noktası sunar: **HTTP route'ları** (`src/app/api/**`) ve **server action / servis fonksiyonları** (`src/modules/**`).
-Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanıcı) alır, girdiyi Zod ile doğrular ve yetkiyi sunucuda kontrol eder.
+Kullanıcı adına çalışan servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanıcı) alır, girdiyi Zod ile doğrular ve yetkiyi sunucuda kontrol eder. İstisnalar: giriş öncesi işlemler (giriş, girişsiz başvuru, şifre sıfırlama), zamanlanmış işler (yalnızca `/api/cron` çağırır) ve saf yardımcı fonksiyonlar.
+Hatalar `{ "error": "…" }` gövdesi ve uygun durum koduyla döner: 401 giriş gerekli, 403 yetki yok, 404 bulunamadı, 409 çakışma, 422 geçersiz girdi, 429 çok fazla deneme.
 
 ## HTTP route'ları
 
 | Yöntem | Yol | Açıklama |
 |---|---|---|
 | GET | `/api/files/{id}` | Dosya indirme (özel dosyalar yalnızca yetkiliye, `attachment` + sandbox CSP; videoda `Range` desteği) |
+| POST | `/api/uploads` | 4 MB'ı aşan dosya için parçalı yükleme başlatır: `{ name, size }` → `{ id }` (ziyaretçi en fazla 10 MB; hız sınırlı) |
+| PUT | `/api/uploads/{id}?i={sıra}` | Dosyanın bir parçasını (ham bayt, en fazla 3 MB) geçici saklar; yalnızca yüklemeyi başlatan |
 | GET | `/api/export/{rapor, rapor-pdf, basvurular, butce, hakedis}?event={id}` | CSV ve PDF dışa aktarma (yetki serviste) |
 | GET | `/api/certificates/{id}/pdf` | Belge PDF'i (sahibi veya organizatör) |
 | GET | `/api/play/{imzalı-token}/{dosya}` | HTML5 oyun dosyası (sandbox CSP, opak köken) |
@@ -25,9 +28,14 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 | `createAnnouncement` | Etkinlik/rol bazlı duyuru; publishAt ile planlanabilir. Global duyuru yalnızca sistem yöneticisi. |
 | `deliverAnnouncements` | Zamanı gelen duyuruları hedef kitleye uygulama içi (ve isteğe bağlı e-posta) bildirim olarak dağıtır. Tekrar teslim yok. |
 | `myAnnouncements` | Kullanıcının rollerine ve etkinliklerine uyan yayınlanmış duyurular. |
-| `sendReminders` | Hatırlatmalar: süresi yaklaşan davet, teslim ve jüri değerlendirmesi. Aynı tür bildirim 24 saatte bir gider. |
 | `getAnnouncement` | — |
 | `eventAnnouncements` | Organizatör listesi: etkinliğin tüm duyuruları (zamanlanmışlar dahil). |
+
+### `modules/announce/reminders.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `sendReminders` | Süresi yaklaşan başvuru, davet, eğitim, oyun teslimi ve jüri değerlendirmesi. Süreler etkinlik ayarındadır; 0 kapatır. |
 
 ### `modules/application/application.service.ts`
 
@@ -215,6 +223,14 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 |---|---|
 | `optimizeImage` | Yüklenen görseli yeniden kodlar: en fazla 1920 px, WebP. Yeniden kodlama konum (GPS) dahil tüm EXIF bilgisini ve dosyaya eklenmiş yabancı içeriği atar; yön bilgisi uygulanır. |
 
+### `modules/files/upload.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `startUpload` | Parçalı yükleme başlatır. Girişsiz başvuran da transkript yükleyebildiği için oturum zorunlu değildir; ziyaretçi transkript boyutuyla ve IP başına istek sayısıyla sınırlanır. Dosya içeriği, form gönderilince `storeValidatedFile` içinde doğrulanır; o ana kadar hiçbir yerden okunamaz. |
+| `putChunk` | — |
+| `formFiles` | Form alanındaki dosyaları okur: doğrudan gönderilen dosya ya da önceden parçalı yüklenmiş dosyanın kimliği. |
+
 ### `modules/jam/game.service.ts`
 
 | Fonksiyon | Açıklama |
@@ -263,11 +279,18 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 | `juryCriteriaFor` | — |
 | `addAwardCategory` | Çoklu ödül: etkinliğe yeni ödül kategorisi. |
 
+### `modules/maintenance/jobs.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `runJobs` | Tüm zamanlanmış işler; hepsi yinelenebilir. Bir işin hatası diğerlerini durdurmaz. |
+| `runDueJobs` | Site ziyaretiyle tetiklenir: barındırmanın günde bir çalışan cron'unu beklemeden, en çok 10 dakikada bir. Sıra veritabanı sayacıyla alınır; birden çok sunucu kopyasında da aynı aralıkta tek kopya çalıştırır. |
+
 ### `modules/maintenance/retention.service.ts`
 
 | Fonksiyon | Açıklama |
 |---|---|
-| `purgeExpiredData` | Zamanlanmış temizlik: süresi dolan oturum, token ve hız sınırı sayaçları ile sonuçlarının üzerinden bir yıl geçmiş arşiv etkinliklerinin transkript içerikleri silinir. Dosya kaydı (içeriksiz) kalır; aynı dosyayı kullanan güncel bir başvuru varsa dokunulmaz. |
+| `purgeExpiredData` | Zamanlanmış temizlik: süresi dolan oturum, token ve hız sınırı sayaçları, yarım kalan yüklemeler ile sonuçlarının üzerinden bir yıl geçmiş arşiv etkinliklerinin transkript içerikleri silinir. Dosya kaydı (içeriksiz) kalır; aynı dosyayı kullanan güncel bir başvuru varsa dokunulmaz. |
 
 ### `modules/media/media.service.ts`
 
@@ -334,6 +357,12 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 | `assertPlayableBuild` | Teslim anında kontrol: paket açılabiliyor mu, kökünde (ya da tek klasöründe) index.html var mı? |
 | `loadBuild` | — |
 
+### `modules/report/audit-log.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `systemAuditLog` | Sistem geneli denetim kaydı: giriş, şifre ve rol işlemleri dahil. Yalnızca sistem yöneticisi. |
+
 ### `modules/report/report-pdf.ts`
 
 | Fonksiyon | Açıklama |
@@ -344,6 +373,7 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 
 | Fonksiyon | Açıklama |
 |---|---|
+| `applicationFilter` | Rapor filtresi: geçersiz değer yok sayılır. Ekran, CSV ve PDF aynı filtreyi kullanır. |
 | `eventDashboard` | Etkinlik paneli: başvuru dağılımları, tekrar başvuru, devam, eğitim saati, hakediş, teslim, jüri ilerlemesi. |
 | `yearComparison` | Yıllar arası karşılaştırma: yönetici tüm etkinlikleri, organizatör yalnızca rapor yetkisi olduğu etkinlikleri görür. |
 | `dashboardCsv` | — |
@@ -375,6 +405,7 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 | `removeParticipant` | Katılımcı ayrıldığında: takımdan çıkarılır ve etkinlik katılımcı rolü kaldırılır. Takım alanı yetkisi üyelikten türediği için erişim anında kesilir (kabul testi 12). |
 | `assertTeamAccess` | Takım alanı erişimi: üye, organizatör veya etkinliğin eğitmenleri (destek için). |
 | `updateTeamProfile` | — |
+| `assignWorkspace` | Organizatör takıma çalışma alanı ayırır (boş bırakılırsa kaldırır); aynı alan iki takıma verilemez, takım bilgilendirilir. |
 | `myTeam` | — |
 | `generationHistory` | — |
 | `myActiveTeamId` | Kullanıcının yayındaki etkinlikteki takımı (yoksa null). Hedef kullanıcı istemciden alınmaz. |

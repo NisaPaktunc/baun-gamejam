@@ -47,3 +47,4 @@ next-env.d.ts
 !.env.example
 .storage
 .test-results.json
+.e2e-results*.json

@@ -1,3 +1,5 @@
+import { ZodError } from "zod";
+
 /** Merkezi hata tipi. İstemciye yalnızca `code` ve güvenli `message` gider. */
 export class AppError extends Error {
   constructor(
@@ -28,5 +30,6 @@ const codeToStatus: Record<AppError["code"], number> = {
 
 export function toSafeError(err: unknown): { code: string; message: string; status: number } {
   if (err instanceof AppError) return { code: err.code, message: err.message, status: err.status };
+  if (err instanceof ZodError) return { code: "VALIDATION", message: "Geçersiz istek.", status: codeToStatus.VALIDATION };
   return { code: "INTERNAL", message: "Beklenmeyen bir hata oluştu.", status: 500 };
 }

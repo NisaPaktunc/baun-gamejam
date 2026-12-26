@@ -1,6 +1,12 @@
 # Sürüm notları
 
-## Yayınlanmadı
+## Yayımlanmamış — Teslim hazırlığı
+- 4 MB'ı aşan dosyalar parça parça yüklenir; 10 MB'lık transkript canlı sitede de çalışır. Ara sıra donan başvuru formu düzeltildi.
+- Canlı siteyi her demo hesabıyla deneyen betik ve iş akışı.
+- Yeni: güvenlik raporu, tekrarlanabilir güvenlik kontrolü betiği, teslim listesi ve gereksinim karşılık tablosu; test raporunda uçtan uca testler.
+- Yedekleme belgesi gerçek geri yükleme denemesiyle güncellendi; çalışmayan `pg_dump` komutu düzeltildi.
+- Düzeltme: API'ye biçimi bozuk kimlik gönderilince sunucu hatası yerine 422 dönüyor.
+- Test: eş zamanlı başvuru ve eş zamanlı oyun teslimi.
 - Zamanlanmış işler (planlı duyuru, davet süresi, hatırlatma, e-posta) günlük cron'u beklemeden site ziyaretiyle de çalışır; en çok 10 dakikada bir.
 - Hatırlatmalar: başvuru son tarihi ve eğitim eklendi; hepsi e-postayla da gider. Süreler etkinlik ayarlarında, 0 kapatır.
 - Etkinlik temasındaki yazı tipi siteyle birlikte yüklenir ve başlıklar dahil etkinlik sayfasının tamamında görünür.
