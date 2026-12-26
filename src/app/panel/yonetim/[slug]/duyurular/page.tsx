@@ -7,7 +7,7 @@ import { Badge, Empty, Panel, ROLE_TR, fmtDate, inputCls } from "@/components/ui
 import { emailTemplates, outboxStatus } from "@/modules/notify/notify.service";
 import { announceAction, emailTemplateAction, resetTemplateAction, retryEmailsAction } from "../actions";
 
-const TPL_TR: Record<string, string> = { "application.received": "Başvuru alındı", "application.accepted": "Başvuru kabul edildi", "application.waitlisted": "Yedek listeye alındı", "application.rejected": "Başvuru reddedildi", announcement: "Duyuru", "staff.invited": "Ekip daveti" };
+const TPL_TR: Record<string, string> = { "application.received": "Başvuru alındı", reminder: "Hatırlatma", "application.accepted": "Başvuru kabul edildi", "application.waitlisted": "Yedek listeye alındı", "application.rejected": "Başvuru reddedildi", announcement: "Duyuru", "staff.invited": "Ekip daveti" };
 
 async function Announcements({ params }: { params: Promise<{ slug: string }> }) {
   const p = await getPrincipal();

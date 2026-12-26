@@ -4,6 +4,7 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   "auth.password_reset": { subject: "Şifre sıfırlama", body: "Merhaba {{name}},\n\nŞifrenizi sıfırlamak için: {{url}}\n\nBağlantı 30 dakika geçerlidir. Bu isteği siz yapmadıysanız dikkate almayın." },
   "auth.activation": { subject: "Hesabınızı etkinleştirin", body: "Merhaba {{name}},\n\nHesabınızı etkinleştirip şifrenizi belirlemek için: {{url}}" },
   "staff.invited": { subject: "{{event}} ekibine davet edildiniz", body: "Merhaba {{name}},\n\n{{event}} etkinliğine {{role}} olarak eklendiniz. Başlamak için (ilk kez giriyorsanız şifrenizi belirleyerek): {{url}}" },
+  reminder: { subject: "Hatırlatma: {{title}}", body: "Merhaba {{name}},\n\n{{body}}\n\n{{url}}" },
   announcement: { subject: "{{title}}", body: "Merhaba {{name}},\n\n{{body}}" },
   "application.received": { subject: "{{event}} başvurunuz alındı", body: "Merhaba {{name}},\n\n{{event}} için başvurunuz alındı. Başvurunuzun durumunu görmek ve son tarihe kadar düzenlemek için: {{url}}\n\nBu bağlantı size özeldir, paylaşmayın." },
   "application.accepted": { subject: "{{event}} başvurunuz kabul edildi", body: "Tebrikler {{name}}!\n\n{{event}} için kabul edildiniz. Aşağıdaki bağlantıdan giriş yapıp (ilk kez giriyorsanız şifrenizi belirleyip) katılımınızı {{deadline}} tarihine kadar onaylayın: {{url}}" },
@@ -19,6 +20,7 @@ export const TEMPLATE_FIELDS: Record<string, string[]> = {
   "application.accepted": ["name", "event", "deadline", "url"],
   "application.waitlisted": ["name", "event", "url"],
   "application.rejected": ["name", "event", "url"],
+  reminder: ["name", "title", "body", "url"],
   announcement: ["name", "title", "body"],
   "staff.invited": ["name", "event", "role", "url"],
 };

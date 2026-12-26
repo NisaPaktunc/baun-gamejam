@@ -43,6 +43,10 @@ export const settingsAction = act(async (fd) => updateSettings(await getPrincipa
     creativeInputs: (["concept", "color", "sentence"] as const).map((kind) => ({ kind, count: num(fd, `creative.${kind}`) ?? 0 })).filter((c) => c.count > 0),
     teams: { count: num(fd, "teams.count"), programmersPerTeam: num(fd, "teams.programmersPerTeam"), designersPerTeam: num(fd, "teams.designersPerTeam") },
     certificates: { participantMinAttendancePercent: num(fd, "certificates.participantMinAttendancePercent"), requireSubmission: bool(fd, "certificates.requireSubmission") },
+    reminders: {
+      applicationHours: num(fd, "reminders.applicationHours"), invitationHours: num(fd, "reminders.invitationHours"), trainingHours: num(fd, "reminders.trainingHours"),
+      submissionHours: num(fd, "reminders.submissionHours"), juryHours: num(fd, "reminders.juryHours"),
+    },
   },
 }));
 
