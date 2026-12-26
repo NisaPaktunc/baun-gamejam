@@ -71,7 +71,7 @@ Tüm demo hesapların şifresi seed sırasında verilen `SEED_DEMO_PASSWORD` de�
 | `SESSION_SECRET` | ✓ | ≥32 karakter; oyun oynatma bağlantılarını imzalar |
 | `CRON_SECRET` | üretim | `/api/cron` için Bearer anahtarı |
 | `SMTP_URL`, `MAIL_FROM` | üretim | E-posta gönderimi (boşsa e-postalar kuyrukta bekler, panelde uyarı görünür). Ör. `smtps://kullanici:uygulama-sifresi@smtp.gmail.com:465` |
-| `NEXT_PUBLIC_MAX_UPLOAD_MB` | | Tek istekte yüklenebilecek dosya (varsayılan 100; Vercel’de 4) |
+| `NEXT_PUBLIC_MAX_UPLOAD_MB` | | Bir dosyanın en büyük boyutu, MB (varsayılan 100; Vercel’de 25) |
 | `STORAGE_DIR` | | Dosya depolama dizini (varsayılan `.storage`) |
 | `STORAGE_DRIVER` | Vercel | `db` ise dosyalar PostgreSQL’de saklanır (Vercel’in dosya sistemi kalıcı değildir) |
 | `GAME_ORIGIN` | önerilir | HTML5 oyunların servis edileceği ayrı alan adı |

@@ -11,6 +11,8 @@ async function login(page: Page, email: string) {
 
 /** Etkin olmayan, zararsız içerikli küçük bir PDF (dosya imzası kontrolünden geçer). */
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<< /Type /Catalog >>endobj\ntrailer<< /Root 1 0 R >>\n%%EOF\n");
+/** Tek isteğe sığmayan (9,5 MB) transkript; parçalar hâlinde yüklenir. */
+const BIG_PDF = Buffer.concat([Buffer.from("%PDF-1.4\n1 0 obj<< /Type /Catalog >>endobj\n2 0 obj<< /Length 9961472 >>\nstream\n"), Buffer.alloc(9_961_472, 65), Buffer.from("\nendstream endobj\ntrailer<< /Root 1 0 R >>\n%%EOF\n")]);
 
 
 test("ziyaretçi: etkinlik, galeri ve belge doğrulama", async ({ page }) => {
@@ -43,7 +45,7 @@ test("ziyaretçi: girişsiz başvuru ana sayfadan tamamlanır", async ({ page })
   await page.getByRole("button", { name: /Hayalperest/ }).click();
   await expect(page.getByText("İkinci yönüm")).toBeVisible();
   await page.check("input[name=teamFitConsent]");
-  await page.setInputFiles("input[name=transcript]", { name: "transkript.pdf", mimeType: "application/pdf", buffer: PDF });
+  await page.setInputFiles("input[name=transcript]", { name: "transkript.pdf", mimeType: "application/pdf", buffer: BIG_PDF });
   await Promise.all([page.waitForURL(/basvuru\/alindi/), page.getByRole("button", { name: /Başvuruyu gönder/ }).click()]);
   await expect(page.getByRole("heading", { name: "Başvurun alındı!" })).toBeVisible();
   // Hesap açmadan kendi başvurusunu görür ve düzeltir.
@@ -251,7 +253,7 @@ test("yönetici: fakülte ve bölüm ekler", async ({ page }) => {
   await page.getByRole("button", { name: "Fakülte ekle" }).click();
   await page.getByLabel(`${name} için yeni bölüm`).fill("Oyun Tasarımı");
   await page.locator("section", { hasText: name }).last().getByRole("button", { name: "Bölüm ekle" }).click();
-  await expect(page.getByText("Oyun Tasarımı", { exact: true })).toBeVisible();
+  await expect(page.locator("section", { hasText: name }).last().getByText("Oyun Tasarımı", { exact: true })).toBeVisible();
 });
 
 test("telefon: katılımcının menüsü ekrana sığar, Diğer'den her yere ulaşılır", async ({ browser }) => {

@@ -6,6 +6,7 @@ import { runAction, type ActionState } from "@/lib/action";
 import { getPrincipal } from "@/lib/auth/current";
 import { all, str } from "@/lib/form";
 import { uploadFile } from "@/modules/files/files.service";
+import { formFile } from "@/modules/files/upload.service";
 import { addComment, createAlbum, createPost, deletePost, moderatePost, reportPost, toggleLike } from "@/modules/media/media.service";
 
 const id = z.string().cuid();
@@ -18,9 +19,9 @@ const act = (fn: (fd: FormData) => Promise<unknown>) => async (_: ActionState, f
 /** Görsel önce içerik imzası ve boyut kontrolünden geçer (files.service), sonra paylaşım oluşturulur. */
 export const postAction = act(async (fd) => {
   const p = await getPrincipal();
-  const f = fd.get("image");
-  if (!(f instanceof File) || f.size === 0) throw new AppError("VALIDATION", "Bir fotoğraf veya video seçin.");
-  const file = await uploadFile(p, "media", { name: f.name, data: Buffer.from(await f.arrayBuffer()) });
+  const f = await formFile(p, fd, "image");
+  if (!f) throw new AppError("VALIDATION", "Bir fotoğraf veya video seçin.");
+  const file = await uploadFile(p, "media", f);
   await createPost(p, { eventId: str(fd, "eventId"), fileId: file.id, caption: str(fd, "caption"), visibility: str(fd, "visibility"), albumId: str(fd, "albumId"), tagTeamIds: all(fd, "tagTeamIds") });
 });
 export const likeAction = act(async (fd) => toggleLike(await getPrincipal(), id.parse(str(fd, "postId"))));
