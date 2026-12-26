@@ -18,7 +18,7 @@ const ACCOUNTS = {
   [`demo-egitmen@${staff}`]: [...common, "/panel/egitim"],
   [`demo-yardimci@${staff}`]: [...common, "/panel/egitim"],
   [`demo-juri@${staff}`]: [...common, "/panel/juri"],
-  [`demo-admin@${staff}`]: [...common, "/panel/kullanicilar", "/panel/fakulteler", "/panel/yonetim"],
+  [`demo-admin@${staff}`]: [...common, "/panel/kullanicilar", "/panel/fakulteler", "/panel/denetim", "/panel/yonetim"],
 };
 
 const problems = [];
