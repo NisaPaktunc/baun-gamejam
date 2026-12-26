@@ -12,11 +12,11 @@ describe("katılımcı paneli", () => {
     await expect(getParticipantDashboard(null)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("etkinliği ve avatarı olmayan kullanıcıya ilk görev karakter yaratmaktır", async () => {
+  it("etkinliği ve avatarı olmayan kullanıcıya sıradaki iş başvurmaktır; karakter isteğe bağlı kalır", async () => {
     const d = await getParticipantDashboard(await loadPrincipal(u));
     expect(d.event).toBeNull();
     expect(d.avatar).toBeNull();
-    expect(d.mission.href).toBe("/panel/karakter");
+    expect(d.mission.href).toBe("/etkinlikler");
     expect(d.progress.level).toBe(1);
   });
 });

@@ -43,7 +43,7 @@ export default function Page(props: PageProps<"/etkinlikler">) {
   return (
     <>
       <SiteHeader />
-      <PageShell wide eyebrow="Dünya haritası" title="Etkinlikler">
+      <PageShell wide title="Etkinlikler">
         <Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><List searchParams={props.searchParams as Promise<{ yil?: string; arsiv?: string; q?: string }>} /></Suspense>
       </PageShell>
     </>

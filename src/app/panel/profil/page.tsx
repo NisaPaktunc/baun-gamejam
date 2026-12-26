@@ -30,7 +30,7 @@ async function Content() {
           <ul className="flex flex-wrap gap-2">{p!.roles.map((r, i) => <li key={i}><Badge tone="violet">{ROLE_TR[r.role]}{r.eventId ? ` · ${events.find((e) => e.id === r.eventId)?.name ?? ""}` : " · tüm sistem"}</Badge></li>)}</ul>
         </Panel>
         <Panel title="Güvenlik">
-          <p className="mb-3 text-sm text-muted">Şifreler argon2 ile özetlenerek saklanır. Şifre değişince diğer oturumların kapanır.</p>
+          <p className="mb-3 text-sm text-muted">Şifreni değiştirince diğer oturumların kapanır.</p>
           <Link href="/sifre-degistir" className="btn-ghost">Şifremi değiştir</Link>
           <p className="mb-2 mt-4 text-sm text-muted">Açık oturum: {sessions}{sessions > 1 ? " (bu cihaz dahil)" : " (yalnızca bu cihaz)"}</p>
           {sessions > 1 && <MiniForm action={closeSessionsAction} submit="Diğer cihazlardan çık" ghost confirm="Bu cihaz dışındaki tüm oturumlar kapatılsın mı?">{null}</MiniForm>}
@@ -44,5 +44,5 @@ async function Content() {
 }
 
 export default function Page() {
-  return <PageShell wide eyebrow="Oyuncu kartı" title="Profil"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Content /></Suspense></PageShell>;
+  return <PageShell wide title="Profil"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Content /></Suspense></PageShell>;
 }

@@ -69,7 +69,7 @@ export async function sendReminders(now = new Date()) {
     await send(inv.application.userId, "reminder.invitation", "Katılım onayı bekleniyor", "Katılımınızı onaylamak için son 24 saat.", "/panel/basvurularim");
   for (const jt of await db.jamTheme.findMany({ where: { OR: [{ submissionEnd: { gt: now, lt: soon(6) }, extendedUntil: null }, { extendedUntil: { gt: now, lt: soon(6) } }] }, select: { eventId: true } })) {
     const members = await db.teamMember.findMany({ where: { eventId: jt.eventId, team: { OR: [{ game: null }, { game: { versions: { none: {} } } }] } }, select: { userId: true } });
-    for (const m of members) await send(m.userId, "reminder.submission", "Teslim süresi yaklaşıyor", "Takımınız henüz oyun teslim etmedi.", "/panel/takim");
+    for (const m of members) await send(m.userId, "reminder.submission", "Teslim süresi yaklaşıyor", "Takımınız henüz oyun teslim etmedi.", "/panel/takim?sekme=oyun");
   }
   const juryRoles = await db.roleAssignment.findMany({ where: { role: "JURY", event: { phases: { some: { type: "RESULTS", startsAt: { gt: now, lt: soon(48) } } } } }, select: { userId: true, eventId: true } });
   for (const j of juryRoles) {

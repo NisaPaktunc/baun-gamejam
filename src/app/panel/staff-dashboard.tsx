@@ -26,13 +26,13 @@ export async function StaffDashboard({ name }: { name: string }) {
     <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 lg:px-8">
       <section className="relative overflow-hidden pixel-corners bg-gradient-to-br from-panel-2 via-panel to-bg-2 p-6 md:p-10">
         <div aria-hidden className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-violet/30 blur-3xl" />
-        <p className="eyebrow relative">Görevli üssü · {roles.join(" · ")}</p>
+        <p className="eyebrow relative">{roles.join(" · ")}</p>
         <h1 className="relative mt-2 font-display text-5xl font-bold uppercase leading-[0.9] tracking-tight md:text-6xl">Selam, <span className="text-lime">{name.split(" ")[0]}</span>.</h1>
-        <p className="relative mt-3 max-w-2xl text-muted">Rolüne göre bugünkü işlerin aşağıda. Tüm işlemler sunucuda rol ve etkinlik yetkinle kontrol edilir.</p>
+        <p className="relative mt-3 max-w-2xl text-muted">Bugünkü işlerin aşağıda.</p>
         <div className="relative mt-6 flex flex-wrap gap-2">
-          {has("SYSTEM_ADMIN", "ORGANIZER") && <Link href="/panel/yonetim" className="btn-primary">Kontrol odası ▸</Link>}
-          {has("INSTRUCTOR", "ASSISTANT_INSTRUCTOR") && <Link href="/panel/egitim" className="btn-primary">Eğitimlerim ▸</Link>}
-          {has("JURY") && <Link href="/panel/juri" className="btn-primary">Jüri masası ▸</Link>}
+          {has("SYSTEM_ADMIN", "ORGANIZER") && <Link href="/panel/yonetim" className="btn-primary">Etkinlikleri yönet ▸</Link>}
+          {has("INSTRUCTOR", "ASSISTANT_INSTRUCTOR") && <Link href="/panel/egitim" className="btn-primary">Derslerim ▸</Link>}
+          {has("JURY") && <Link href="/panel/juri" className="btn-primary">Oyunları değerlendir ▸</Link>}
           {has("SYSTEM_ADMIN") && <Link href="/panel/kullanicilar" className="btn-ghost">Kullanıcılar ▸</Link>}
         </div>
       </section>
@@ -62,7 +62,7 @@ export async function StaffDashboard({ name }: { name: string }) {
                   <li key={s.id} className="pixel-corners flex items-center gap-3 bg-bg-2 p-3">
                     <PixelIcon name="qr" size={18} className="text-lime" />
                     <span className="min-w-0 flex-1"><span className="font-semibold">{s.title}</span><span className="block text-xs text-muted">{fmtDate.format(s.startsAt)} · {s.location}</span></span>
-                    <Link href={`/panel/egitim/${s.id}`} className="font-pixel text-xs text-lime">QR yoklama ▸</Link>
+                    <Link href={`/panel/egitim/${s.id}`} className="text-xs font-semibold text-lime">QR yoklama ▸</Link>
                   </li>
                 ))}
               </ul>
@@ -85,14 +85,14 @@ export async function StaffDashboard({ name }: { name: string }) {
           </Panel>
         )}
         <section className="lg:col-span-7">
-          <p className="eyebrow mb-3">Bildirimler</p>
+          <p className="eyebrow mb-3">Duyurular</p>
           <ul className="space-y-2">
             {notes.length ? notes.slice(0, 4).map((a) => (
               <li key={a.id} className="pixel-corners flex gap-3 border-l-4 border-violet bg-panel p-4">
                 <PixelIcon name="bell" size={18} className="mt-0.5 text-lavender" />
                 <div className="min-w-0"><p className="font-semibold">{a.title}</p><p className="line-clamp-2 text-sm text-muted">{a.body}</p></div>
               </li>
-            )) : <li className="surface p-4 text-muted">Yeni bildirim yok.</li>}
+            )) : <li className="surface p-4 text-muted">Yeni duyuru yok.</li>}
           </ul>
         </section>
       </div>

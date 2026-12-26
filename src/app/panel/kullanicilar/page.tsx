@@ -19,7 +19,7 @@ async function Users({ searchParams }: { searchParams: Promise<SP> }) {
         <input name="q" defaultValue={sp.q} placeholder="Ad veya e-posta" aria-label="Ara" className={inputCls} />
         <button className="btn-primary py-2">Ara</button>
       </form>
-      <p className="font-pixel text-xs text-muted">{d.total} kullanıcı · sayfa {d.page}/{d.pages}</p>
+      <p className="text-xs font-semibold text-muted">{d.total} kullanıcı · sayfa {d.page}/{d.pages}</p>
       <ul className="space-y-2">
         {d.users.map((u) => (
           <li key={u.id}>

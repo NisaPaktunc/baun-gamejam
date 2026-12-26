@@ -168,6 +168,69 @@ describe("girişsiz başvuru", () => {
   });
 });
 
+describe("başvuru takip bağlantısı", () => {
+  const guest = async (eid: string) => {
+    const email = `${uid()}@ogr.balikesir.edu.tr`;
+    const body = { eventId: eid, studentNo: String(Math.floor(1e10 + Math.random() * 9e10)), fullName: "Sentetik Ziyaretçi", phone: "05551234567", departmentId, grade: "2", gpa: "3.10", category: "DESIGNER" };
+    const r = await appSvc.submitGuestApplication({ ...body, email }, { name: "t.pdf", data: PDF }, { ip: uid() });
+    const app = await db.application.findUniqueOrThrow({ where: { id: r.id } });
+    users.push(app.userId);
+    return { ...r, email, body, app };
+  };
+  const meta = () => ({ ip: uid() });
+
+  it("e-postadaki kişisel bağlantı durumu gösterir ve süre içinde güncelletir", async () => {
+    const g = await guest(await newEvent());
+    const mail = await db.emailOutbox.findFirstOrThrow({ where: { toEmail: g.email, templateKey: "application.received" } });
+    expect((mail.payload as { url: string }).url).toContain(encodeURIComponent(g.trackToken));
+    expect(await appSvc.trackApplication(g.trackToken)).toMatchObject({ status: "SUBMITTED", hasAccount: false, form: { mine: { phone: "05551234567" } } });
+    await appSvc.updateTrackedApplication(g.trackToken, { ...g.body, phone: "05559998877" }, null, meta());
+    await appSvc.updateTrackedApplication(g.trackToken, { ...g.body, phone: "05559998877" }, { name: "yeni.pdf", data: PDF }, meta());
+    const after = await db.application.findUniqueOrThrow({ where: { id: g.id } });
+    expect(after.phone).toBe("05559998877");
+    expect(after.email).toBe(g.email);
+    expect(after.transcriptFileId).not.toBe(g.app.transcriptFileId);
+  });
+
+  it("başka başvurunun kimliğiyle kurulan veya bozuk bağlantı reddedilir", async () => {
+    const eid = await newEvent();
+    const a = await guest(eid), b = await guest(eid);
+    const forged = `${b.id}.${a.trackToken.split(".")[1]}`;
+    for (const t of ["", b.id, forged, `${a.trackToken}x`, `${a.trackToken}.x`]) {
+      await expect(appSvc.trackApplication(t)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(appSvc.updateTrackedApplication(t, b.body, null, meta())).rejects.toMatchObject({ code: "NOT_FOUND" });
+    }
+  });
+
+  it("süre bitince, karar verilince veya hesap açılınca bağlantı kişisel veri döndürmez ve düzenletmez", async () => {
+    const eid = await newEvent();
+    const a = await guest(eid), b = await guest(eid);
+    await db.application.update({ where: { id: a.id }, data: { status: "UNDER_REVIEW" } });
+    expect((await appSvc.trackApplication(a.trackToken)).form).toBeNull();
+    await expect(appSvc.updateTrackedApplication(a.trackToken, a.body, null, meta())).rejects.toMatchObject({ code: "CONFLICT" });
+    await db.user.update({ where: { id: b.app.userId }, data: { passwordHash: "x" } });
+    expect(await appSvc.trackApplication(b.trackToken)).toMatchObject({ hasAccount: true, form: null });
+    await expect(appSvc.updateTrackedApplication(b.trackToken, b.body, null, meta())).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const c = await guest(eid);
+    await db.eventPhase.updateMany({ where: { eventId: eid, type: "APPLICATION" }, data: { endsAt: new Date(Date.now() - 1000) } });
+    expect((await appSvc.trackApplication(c.trackToken)).form).toBeNull();
+    await expect(appSvc.updateTrackedApplication(c.trackToken, c.body, null, meta())).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("yedeğe kalan herkese bir kez e-posta gider; seçim yeniden kesinleştirilince tekrarlanmaz", async () => {
+    const eid = await newEvent({ programmer: 1, designer: 1 });
+    await db.roleAssignment.create({ data: { userId: org.id, role: "ORGANIZER", eventId: eid } });
+    const o = (await loadPrincipal(org.id))!;
+    await guest(eid); // önce başvuran, eşit puanda tek yeri alır
+    const g = await guest(eid);
+    expect(await appSvc.finalizeSelection(o, eid)).toEqual({ accepted: 1, waitlisted: 1 });
+    await appSvc.finalizeSelection(o, eid);
+    await appSvc.decide(o, { applicationId: g.id, decision: "WAITLISTED", reason: "Yedekte kalsın" });
+    expect(await db.emailOutbox.count({ where: { toEmail: g.email, templateKey: "application.waitlisted" } })).toBe(1);
+    expect((await appSvc.trackApplication(g.trackToken)).status).toBe("WAITLISTED");
+  });
+});
+
 describe("seçim ve kabul", () => {
   it("son kontenjan için eş zamanlı iki kabul kotayı aşmaz (kabul testi 02)", async () => {
     const eid = await newEvent({ programmer: 1, designer: 1 });

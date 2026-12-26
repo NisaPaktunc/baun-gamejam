@@ -24,7 +24,7 @@ async function Content() {
               <li key={n.id} className={`pixel-corners border-l-4 bg-bg-2 p-3 ${n.readAt ? "border-line opacity-70" : "border-lime"}`}>
                 <div className="flex items-center gap-2"><p className="font-semibold">{n.title}</p>{!n.readAt && <Badge tone="lime">Yeni</Badge>}<span className="ml-auto text-xs text-muted">{fmtDate.format(n.createdAt)}</span></div>
                 <p className="text-sm text-muted">{n.body}</p>
-                {n.link && n.link.startsWith("/") && <Link href={n.link} className="font-pixel text-xs text-lime">Git ▸</Link>}
+                {n.link && n.link.startsWith("/") && <Link href={n.link} className="text-xs font-semibold text-lime">Git ▸</Link>}
               </li>
             ))}
           </ul>
@@ -40,5 +40,5 @@ async function Content() {
 }
 
 export default function Page() {
-  return <PageShell wide eyebrow="Gelen kutusu" title="Bildirimler"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Content /></Suspense></PageShell>;
+  return <PageShell wide title="Bildirimler"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Content /></Suspense></PageShell>;
 }

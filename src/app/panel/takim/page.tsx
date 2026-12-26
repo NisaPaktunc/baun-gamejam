@@ -7,7 +7,7 @@ import { getJamInfo, workspace } from "@/modules/jam/jam.service";
 import { avatarsFor } from "@/modules/avatar/avatar.service";
 import { PixelAvatar } from "@/components/pixel-avatar";
 import { JamClock } from "@/components/jam-clock";
-import { Badge, Empty, PageShell, Panel, fmtDate, inputCls as input } from "@/components/ui";
+import { Badge, Empty, PageShell, Panel, Tabs, fmtDate, inputCls as input } from "@/components/ui";
 import { MiniForm } from "@/components/mini-form";
 import { devlogAction, finalizeAction, gameAction, moveTaskAction, taskAction, teamProfileAction, ticketAction, versionAction } from "./actions";
 
@@ -20,11 +20,15 @@ const COLS = [
 ] as const;
 const TICKET_TR: Record<string, { label: string; tone: "violet" | "lime" | "muted" }> = { OPEN: { label: "Açık", tone: "violet" }, IN_PROGRESS: { label: "İlgileniliyor", tone: "muted" }, RESOLVED: { label: "Çözüldü", tone: "lime" } };
 
-async function Workspace() {
+const TABS = [["gorevler", "Görevler"], ["oyun", "Oyun ve teslim"], ["destek", "Günlük ve destek"]] as const;
+
+async function Workspace({ searchParams }: { searchParams: Promise<{ sekme?: string }> }) {
+  const wanted = (await searchParams).sekme;
+  const sekme = TABS.find(([k]) => k === wanted)?.[0] ?? "gorevler";
   await requireUserPage();
   const p = await getPrincipal();
   const mine = await myActiveTeamId(p);
-  if (!mine) return <PageShell eyebrow="Takım alanı" title="Henüz takımın yok"><Empty action={<Link href="/panel" className="btn-ghost">Üsse dön</Link>}>Takımlar oluşturulduğunda çalışma alanın burada açılacak.</Empty></PageShell>;
+  if (!mine) return <PageShell eyebrow="Takım alanı" title="Henüz takımın yok"><Empty action={<Link href="/panel" className="btn-ghost">Ana sayfaya dön</Link>}>Takımlar oluşturulduğunda çalışma alanın burada açılacak.</Empty></PageShell>;
   const [t, jam] = await Promise.all([workspace(p, mine.teamId), getJamInfo(p, mine.eventId).catch(() => null)]);
   if (!t) return null;
   const avatars = await avatarsFor(t.members.map((m) => m.userId));
@@ -33,13 +37,13 @@ async function Workspace() {
   const closed = jam ? new Date() > jam.deadline : false;
 
   return (
-    <PageShell wide eyebrow="Takım alanı" title={t.name}>
+    <PageShell wide eyebrow="Takımın" title={t.name}>
       <div className="grid gap-6 lg:grid-cols-12">
         <section className="dark-island relative overflow-hidden pixel-corners bg-[radial-gradient(circle_at_80%_0%,rgba(196,245,66,0.16),transparent_55%),linear-gradient(135deg,#2a1260,#120c24)] p-6 lg:col-span-7">
           <p className="eyebrow">Jam teması</p>
           <h2 className="mt-1 font-display text-4xl font-bold">{jam?.revealed ? jam.theme : "Gizli"}</h2>
           {jam && !jam.revealed && <p className="text-muted">Tema {fmtDate.format(jam.revealAt)} tarihinde açıklanacak.</p>}
-          {jam && <div className="mt-5"><p className="mb-2 font-pixel text-xs text-muted">{closed ? "Teslim süresi doldu" : "Teslime kalan süre"}</p>{!closed && <JamClock to={jam.deadline.toISOString()} />}</div>}
+          {jam && <div className="mt-5"><p className="mb-2 text-xs font-semibold text-muted">{closed ? "Teslim süresi doldu" : "Teslime kalan süre"}</p>{!closed && <JamClock to={jam.deadline.toISOString()} />}</div>}
         </section>
         <Panel title="Ekip" className="lg:col-span-5">
           {(t.logoFileId || t.profile) && (
@@ -53,12 +57,12 @@ async function Workspace() {
               <li key={m.userId} className="flex flex-col items-center">
                 <PixelAvatar config={avatars[m.userId]} className="h-28 w-[4.7rem]" title={nameOf(m.userId)} />
                 <span className="mt-1 text-sm">{nameOf(m.userId)}</span>
-                <span className="font-pixel text-[0.6rem] uppercase text-muted">{m.category === "PROGRAMMER" ? "Yazılımcı" : "Tasarımcı"}</span>
+                <span className="text-xs font-semibold text-muted">{m.category === "PROGRAMMER" ? "Yazılımcı" : "Tasarımcı"}</span>
               </li>
             ))}
           </ul>
           <details className="mt-4 border-t border-line pt-3">
-            <summary className="cursor-pointer font-pixel text-xs text-lavender">Takım profilini düzenle</summary>
+            <summary className="cursor-pointer text-xs font-semibold text-lavender">Takım profilini düzenle</summary>
             <MiniForm action={teamProfileAction} submit="Profili kaydet" className="mt-3 space-y-2">
               <input type="hidden" name="teamId" value={t.id} />
               <input name="name" required minLength={2} maxLength={60} defaultValue={t.name} className={input} aria-label="Takım adı" />
@@ -69,12 +73,14 @@ async function Workspace() {
           </details>
         </Panel>
 
-        {/* Görev panosu */}
+        <div className="lg:col-span-12"><Tabs label="Takım bölümleri" active={sekme} items={TABS.map(([id, label]) => ({ id, label, href: `/panel/takim?sekme=${id}` }))} /></div>
+
+        {sekme === "gorevler" && <>
         <Panel title="Görev panosu" className="lg:col-span-12">
           <div className="grid gap-4 md:grid-cols-3">
             {COLS.map((c) => (
               <div key={c.id} className="pixel-corners bg-bg-2/70 p-3">
-                <p className="mb-3 font-pixel text-xs uppercase text-muted">{c.label} · {t.tasks.filter((x) => x.status === c.id).length}</p>
+                <p className="mb-3 text-xs font-semibold text-muted">{c.label} · {t.tasks.filter((x) => x.status === c.id).length}</p>
                 <ul className="space-y-2">
                   {t.tasks.filter((x) => x.status === c.id).map((x) => (
                     <li key={x.id} className="pixel-corners bg-panel p-3">
@@ -84,7 +90,7 @@ async function Workspace() {
                         {COLS.filter((o) => o.id !== x.status).map((o) => (
                           <form key={o.id} action={moveTaskAction}>
                             <input type="hidden" name="teamId" value={t.id} /><input type="hidden" name="taskId" value={x.id} /><input type="hidden" name="status" value={o.id} />
-                            <button className="font-pixel text-[0.65rem] uppercase text-muted hover:text-lime">→ {o.label}</button>
+                            <button className="text-xs font-semibold text-muted hover:text-lime">→ {o.label}</button>
                           </form>
                         ))}
                       </div>
@@ -103,8 +109,9 @@ async function Workspace() {
             </select>
           </MiniForm>
         </Panel>
+        </>}
 
-        {/* Oyun ve teslim */}
+        {sekme === "oyun" && <>
         <Panel title="Oyun kaydı" className="lg:col-span-7">
           <MiniForm action={gameAction} submit={g ? "Oyunu güncelle" : "Oyunu oluştur"} className="grid gap-3 md:grid-cols-2">
             <input type="hidden" name="teamId" value={t.id} />
@@ -161,9 +168,10 @@ async function Workspace() {
             </>
           ) : <Empty>Önce oyun kaydını oluştur.</Empty>}
         </Panel>
+        </>}
 
-        {/* Devlog ve destek */}
-        <Panel title="Devlog" className="lg:col-span-7">
+        {sekme === "destek" && <>
+        <Panel title="Geliştirme günlüğü" className="lg:col-span-7">
           <MiniForm action={devlogAction} submit="Paylaş" className="mb-4 flex flex-wrap gap-2">
             <input type="hidden" name="teamId" value={t.id} />
             <textarea name="body" required minLength={3} maxLength={5000} rows={2} placeholder="Bugün ne yaptınız?" className={`${input} flex-1`} aria-label="Devlog" />
@@ -171,7 +179,7 @@ async function Workspace() {
           <ul className="space-y-3">
             {t.devlogs.map((d) => (
               <li key={d.id} className="border-l-2 border-violet pl-3">
-                <p className="font-pixel text-[0.65rem] text-muted">{nameOf(d.authorId) ?? "Takım"} · {fmtDate.format(d.createdAt)}</p>
+                <p className="text-xs font-semibold text-muted">{nameOf(d.authorId) ?? "Takım"} · {fmtDate.format(d.createdAt)}</p>
                 <p className="whitespace-pre-line">{d.body}</p>
               </li>
             ))}
@@ -191,11 +199,12 @@ async function Workspace() {
             ))}
           </ul>
         </Panel>
+        </>}
       </div>
     </PageShell>
   );
 }
 
-export default function Page() {
-  return <Suspense fallback={<p className="p-10 font-pixel text-muted">Takım alanı yükleniyor…</p>}><Workspace /></Suspense>;
+export default function Page(props: PageProps<"/panel/takim">) {
+  return <Suspense fallback={<p className="p-10 font-pixel text-muted">Takım alanı yükleniyor…</p>}><Workspace searchParams={props.searchParams as Promise<{ sekme?: string }>} /></Suspense>;
 }

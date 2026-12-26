@@ -58,7 +58,7 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
             return (
               <li key={ph.type} className={`relative ${st === "done" ? "opacity-60" : ""}`}>
                 <span aria-hidden className={`absolute -left-[27px] top-1 h-3 w-3 ${st === "now" ? "bg-lime" : st === "done" ? "bg-violet" : "bg-bg-2 ring-1 ring-line"}`} />
-                <p className="font-semibold">{PHASE_TR[ph.type]}{st === "now" && <span className="font-pixel text-xs text-lime"> · ŞU AN</span>}</p>
+                <p className="font-semibold">{PHASE_TR[ph.type]}{st === "now" && <span className="text-xs font-semibold text-lime"> · ŞU AN</span>}</p>
                 <p className="text-sm text-muted">{fmtDay.format(ph.startsAt)} – {fmtDay.format(ph.endsAt)}</p>
               </li>
             );
@@ -88,7 +88,7 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
     ),
     games: games.length > 0 && (
       <section key="games" className="surface p-6 lg:col-span-12">
-        <div className="mb-3 flex items-center justify-between"><p className="eyebrow">Oyunlar</p><Link href={`/oyunlar?etkinlik=${e.slug}`} className="font-pixel text-xs text-lime">Tümü ▸</Link></div>
+        <div className="mb-3 flex items-center justify-between"><p className="eyebrow">Oyunlar</p><Link href={`/oyunlar?etkinlik=${e.slug}`} className="text-xs font-semibold text-lime">Tümü ▸</Link></div>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{games.map((g) => (
           <li key={g.slug}><Link href={`/oyun/${g.slug}`} className="pixel-corners block bg-bg-2 p-4 hover:text-lime"><p className="font-display text-lg font-bold">{g.title}</p><p className="text-xs text-muted">{g.team.name}{g.genre ? ` · ${g.genre}` : ""}</p></Link></li>
         ))}</ul>
@@ -110,7 +110,7 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
     <main style={style} className="relative z-10 mx-auto w-full max-w-6xl space-y-8 px-4 py-8 lg:px-8">
       {e.theme?.bgFileId && <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 opacity-15" style={{ background: `url(/api/files/${e.theme.bgFileId}) center / cover` }} />}
       {e.isPreview && <p className="pixel-corners bg-lime/15 p-3 font-pixel text-sm text-lime">Ön izleme: tema sürümü {e.theme?.version} (yalnızca yöneticiler görür)</p>}
-      {archived && <p className="pixel-corners bg-bg-2 p-3 font-pixel text-xs text-muted">Arşiv · bu sayfa etkinliğin kendi temasıyla kalıcı olarak korunur. Kişisel veri yayınlanmaz.</p>}
+      {archived && <p className="pixel-corners bg-bg-2 p-3 text-xs font-semibold text-muted">Arşiv · bu sayfa etkinliğin kendi temasıyla kalıcı olarak korunur. Kişisel veri yayınlanmaz.</p>}
       {on("hero") && (
         <header className="dark-island relative overflow-hidden pixel-corners p-8 md:p-12" style={{ background: heroBg }}>
           <div className={`flex flex-col gap-2 ${HERO[layout.heroStyle] ?? ""}`}>
@@ -129,7 +129,7 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
       {archive && (
         <section className="grid gap-4 sm:grid-cols-4">
           {[["Başvuru", archive.stats.applications], ["Eğitim", archive.stats.trainings], ["Takım", archive.stats.teams], ["Oyun", archive.stats.games]].map(([l, v]) => (
-            <div key={l} className="surface p-4"><p className="font-pixel text-[0.65rem] uppercase text-muted">{l}</p><p className="font-display text-3xl font-bold">{v}</p></div>
+            <div key={l} className="surface p-4"><p className="text-xs font-semibold text-muted">{l}</p><p className="font-display text-3xl font-bold">{v}</p></div>
           ))}
           {archive.jamTheme && <p className="surface p-4 sm:col-span-4">Jam teması: <span className="font-semibold text-lime">{archive.jamTheme.theme}</span></p>}
         </section>

@@ -20,7 +20,7 @@ export function JamClock({ to }: { to: string }) {
       {parts.map(([v, l]) => (
         <div key={l} className="pixel-corners bg-bg/70 px-2 py-3 text-center">
           <div className="font-pixel text-3xl tabular-nums text-ink md:text-4xl">{now === null ? "--" : String(v).padStart(2, "0")}</div>
-          <div className="mt-1 font-pixel text-[0.6rem] tracking-widest text-lime">{l}</div>
+          <div className="mt-1 text-xs font-semibold tracking-widest text-lime">{l}</div>
         </div>
       ))}
     </div>

@@ -19,7 +19,7 @@ async function Queue() {
           <section key={e.id} className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-2xl font-bold">{e.name}</h2>
-              <span className="font-pixel text-xs text-muted">{done}/{e.games.length} gönderildi</span>
+              <span className="text-xs font-semibold text-muted">{done}/{e.games.length} gönderildi</span>
             </div>
             <div className="xp-bar"><div className="h-full bg-lime" style={{ width: `${e.games.length ? (done / e.games.length) * 100 : 0}%` }} /></div>
             {!e.juryCriteria.length ? <Empty>Organizatör henüz jüri kriterlerini tanımlamadı.</Empty> : !e.games.length ? <Empty>Jüriye sunulmuş oyun yok.</Empty> : (
@@ -28,7 +28,7 @@ async function Queue() {
                   <li key={g.id} className="surface p-5">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="font-pixel text-[0.65rem] text-muted">{g.team.name} · {g.genre}</p>
+                        <p className="text-xs font-semibold text-muted">{g.team.name} · {g.genre}</p>
                         <Link href={`/oyun/${g.slug}`} className="font-display text-xl font-bold hover:text-lime" target="_blank">{g.title} ↗</Link>
                       </div>
                       <Badge tone={g.status === "SUBMITTED" ? "lime" : g.status === "DRAFT" ? "violet" : "muted"}>{g.status === "SUBMITTED" ? "Gönderildi" : g.status === "DRAFT" ? "Taslak" : "Bekliyor"}</Badge>
@@ -46,5 +46,5 @@ async function Queue() {
 }
 
 export default function Page() {
-  return <PageShell wide eyebrow="Jüri masası" title="Değerlendirme"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Queue /></Suspense></PageShell>;
+  return <PageShell wide title="Değerlendirme"><Suspense fallback={<p className="font-pixel text-muted">Yükleniyor…</p>}><Queue /></Suspense></PageShell>;
 }

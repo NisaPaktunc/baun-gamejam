@@ -69,9 +69,9 @@ export function Studio({ initial, isNew, progress, unlocks }: { initial: Cfg; is
             <h1 className="mt-1 font-display text-3xl font-bold tracking-tight md:text-4xl">{isNew ? "Kahramanını yarat." : "Görünümünü yenile."}</h1>
           </div>
           <div className="min-w-48 surface p-3">
-            <div className="flex items-baseline justify-between font-pixel text-xs"><span className="text-lime">SV {progress.level}</span><span className="text-muted">{progress.title}</span></div>
+            <div className="flex items-baseline justify-between text-xs font-semibold"><span className="text-lime">SV {progress.level}</span><span className="text-muted">{progress.title}</span></div>
             <div className="xp-bar mt-2"><div className="h-full bg-lime" style={{ width: `${pct}%` }} /></div>
-            <p className="mt-1 text-right font-pixel text-[0.65rem] text-muted">{progress.xp} XP{progress.nextXp ? ` / ${progress.nextXp}` : " · MAKS"}</p>
+            <p className="mt-1 text-right text-xs font-semibold text-muted">{progress.xp} XP{progress.nextXp ? ` / ${progress.nextXp}` : " · MAKS"}</p>
           </div>
         </header>
 
@@ -97,7 +97,7 @@ export function Studio({ initial, isNew, progress, unlocks }: { initial: Cfg; is
         <div role="tablist" aria-label="Kategoriler" className="flex flex-wrap gap-1.5">
           {TABS.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-              className={`pixel-corners px-3 py-2 font-pixel text-xs uppercase tracking-wider transition ${tab === t.id ? "bg-violet text-ink" : "bg-panel text-muted hover:text-ink"}`}>{t.label}</button>
+              className={`pixel-corners px-3 py-2 text-xs font-semibold transition ${tab === t.id ? "bg-violet text-ink" : "bg-panel text-muted hover:text-ink"}`}>{t.label}</button>
           ))}
         </div>
 
@@ -136,7 +136,7 @@ export function Studio({ initial, isNew, progress, unlocks }: { initial: Cfg; is
                       <Sprite cfg={{ ...cfg, [cat]: o, ...(cat === "hair" && cfg.accessory !== "glasses" && cfg.accessory !== "earring" ? { accessory: "none" } : {}) }} viewBox={CROP[cat]} className={`aspect-square w-full ${lock ? "opacity-30 grayscale" : ""}`} />
                       <span className="mt-1 text-[0.7rem] text-muted">{OPTION_LABELS[o]}</span>
                       {lock && (
-                        <span className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-0.5 font-pixel text-[0.65rem] text-lime">
+                        <span className="absolute inset-x-0 top-1/3 flex flex-col items-center gap-0.5 text-xs font-semibold text-lime">
                           <PixelIcon name="lock" size={14} />SV {lock}
                         </span>
                       )}

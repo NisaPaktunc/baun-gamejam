@@ -36,7 +36,7 @@ export function CharacterPicker({ initial, error }: { initial?: { primary?: stri
                 <PixelAvatar config={BASES[k].preset} className="h-20 w-14" title={a.title} />
                 <span className="font-display font-bold">{a.title}</span>
                 <span className="text-xs text-muted">{a.blurb}</span>
-                <span className={`font-pixel text-xs ${k === primary ? "text-lime" : "text-lavender"}`}>{tag ? `★ ${tag}` : " "}</span>
+                <span className={`text-xs font-semibold ${k === primary ? "text-lime" : "text-lavender"}`}>{tag ? `★ ${tag}` : " "}</span>
               </button>
             </li>
           );

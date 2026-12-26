@@ -46,6 +46,13 @@ test("ziyaretçi: girişsiz başvuru ana sayfadan tamamlanır", async ({ page })
   await page.setInputFiles("input[name=transcript]", { name: "transkript.pdf", mimeType: "application/pdf", buffer: PDF });
   await Promise.all([page.waitForURL(/basvuru\/alindi/), page.getByRole("button", { name: /Başvuruyu gönder/ }).click()]);
   await expect(page.getByRole("heading", { name: "Başvurun alındı!" })).toBeVisible();
+  // Hesap açmadan kendi başvurusunu görür ve düzeltir.
+  await page.getByRole("link", { name: /Başvurumu gör/ }).click();
+  await expect(page.getByText("Gönderildi")).toBeVisible();
+  await page.fill("input[name=phone]", "05559998877");
+  await page.getByRole("button", { name: /Başvuruyu güncelle/ }).click();
+  await expect(page.getByText("Değişikliklerin kaydedildi.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /Telefon/ })).toHaveValue("05559998877");
 });
 
 test("başvuru → organizatör kabulü → katılım onayı", async ({ browser }) => {
@@ -92,7 +99,7 @@ test("katılımcı: karakter yaratır, panelde ve takımda görür, görev ekler
   await page.fill("input[placeholder='Örn. Piksel Usta']", "Test Kaşifi");
   await page.getByRole("button", { name: /Karakteri kaydet/ }).click();
   await page.waitForURL(/\/panel$/);
-  await expect(page.getByText(/Selam, Test Kaşifi/)).toBeVisible();
+  await expect(page.getByText(/Test Kaşifi · Seviye/)).toBeVisible();
 
   await page.goto("/panel/takim");
   await page.fill("input[name=title]", "E2E görevi");
@@ -151,8 +158,9 @@ test("QR yoklama uçtan uca: eğitmen kod üretir, katılımcı girişten sonra 
 
 test("organizatör: tema sürümü, oyun yayını ve medya moderasyonu ekranları çalışır", async ({ page }) => {
   await login(page, "demo-organizator@balikesir.edu.tr");
-  await expect(page.getByText("Görevli üssü")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Etkinlikleri yönet/ })).toBeVisible();
   await page.goto("/panel/yonetim/game-jam-2026/ayarlar");
+  await page.getByRole("link", { name: "Görünüm" }).click();
   await page.getByRole("button", { name: "Yeni tema sürümü oluştur" }).click();
   await expect(page.getByText("v3")).toBeVisible();
   await page.goto("/panel/yonetim/game-jam-2026/sonuclar");
@@ -227,6 +235,8 @@ test("organizatör: ekip daveti, oturum düzenleme, e-posta şablonu ve PDF rapo
   await expect(tpl.getByText("Özelleştirildi")).toBeVisible();
 
   await page.goto("/panel/yonetim/game-jam-2026");
+  await expect(page.getByRole("heading", { name: "Fakülte" })).toBeVisible();
+  await page.getByText("Raporları indir").click();
   const href = await page.getByRole("link", { name: "Rapor PDF" }).getAttribute("href");
   const res = await page.request.get(href!);
   expect(res.headers()["content-type"]).toBe("application/pdf");
@@ -242,4 +252,39 @@ test("yönetici: fakülte ve bölüm ekler", async ({ page }) => {
   await page.getByLabel(`${name} için yeni bölüm`).fill("Oyun Tasarımı");
   await page.locator("section", { hasText: name }).last().getByRole("button", { name: "Bölüm ekle" }).click();
   await expect(page.getByText("Oyun Tasarımı", { exact: true })).toBeVisible();
+});
+
+test("telefon: katılımcının menüsü ekrana sığar, Diğer'den her yere ulaşılır", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await login(page, "demo-katilimci@ogr.balikesir.edu.tr");
+  const nav = page.getByRole("navigation", { name: "Ana menü" });
+  await expect(nav.getByRole("link", { name: /Bildirimler/ })).toContainText("okunmamış");
+  for (const box of await nav.locator("> a:visible, > details").all()) {
+    const b = (await box.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+  await nav.locator("summary").click();
+  await expect(nav.getByRole("button", { name: /Çıkış yap/ })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(nav.getByRole("button", { name: /Çıkış yap/ })).toBeHidden();
+  await nav.locator("summary").click();
+  await nav.getByRole("link", { name: "Belgelerim" }).click();
+  await expect(page.getByRole("heading", { name: "Belgelerim" })).toBeVisible();
+  await expect(nav.getByRole("button", { name: /Çıkış yap/ })).toBeHidden();
+});
+
+test("organizatör: kapalı ayar bölümündeki hatalı alan açılır, düzeltilince kaydedilir", async ({ page }) => {
+  await login(page, "demo-organizator@balikesir.edu.tr");
+  await page.goto("/panel/yonetim/game-jam-2026/ayarlar?bolum=kurallar");
+  const rate = page.locator("[name='attendance.minRatePercent']");
+  await page.getByText("Yoklama", { exact: true }).click();
+  await rate.fill("");
+  await page.getByText("Yoklama", { exact: true }).click();
+  await expect(rate).toBeHidden();
+  await page.getByRole("button", { name: "Ayarları kaydet" }).click();
+  await expect(rate).toBeVisible();
+  await rate.fill("70");
+  await page.getByRole("button", { name: "Ayarları kaydet" }).click();
+  await expect(page.getByText("Kaydedildi.")).toBeVisible();
 });

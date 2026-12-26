@@ -15,7 +15,7 @@ async function View({ searchParams }: { searchParams: Promise<{ kod?: string }> 
       <p className="eyebrow text-center">QR yoklama</p>
       <h1 className="text-center font-display text-3xl font-bold">Selam {user.fullName.split(" ")[0]}!</h1>
       {kod ? <CheckIn code={kod.slice(0, 100)} /> : <p className="text-center text-muted">Eğitmenin ekrandaki QR kodunu telefon kameranla okut; bu sayfa açılır ve yoklaman kaydedilir. Kod süreli ve tek kişiliktir.</p>}
-      <Link href="/panel/kamp" className="btn-ghost justify-center">Kamp sayfama dön</Link>
+      <Link href="/panel/kamp" className="btn-ghost justify-center">Eğitim sayfama dön</Link>
     </main>
   );
 }

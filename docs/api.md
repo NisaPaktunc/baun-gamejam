@@ -36,6 +36,8 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 | `submitApplication` | Başvuru: yalnızca doğrulanmış üniversite e-postası; dosya sahipliği ve boyutu; dinamik zorunlu alanlar. |
 | `submitGuestApplication` | Girişsiz başvuru: ziyaretçiden şifre istenmez. E-postaya bağlı, şifresiz (giriş yapamayan) bir başvuru sahibi kaydı, transkript ve başvuru tek transaction'da oluşturulur. Giriş yalnızca kabul edilenlere açılır: kabulde aktivasyon bağlantısı gider (acceptInTx), şifre o zaman belirlenir ve e-posta o zaman doğrulanır. |
 | `updateMyApplication` | Süre içinde güncelleme: yalnızca sahibi, yalnızca karar verilmemiş başvuru. |
+| `trackApplication` | Girişsiz başvuru takibi: durum her zaman, form (kişisel veri) yalnızca hesabı olmayan sahibine ve düzenleme açıkken döner. |
+| `updateTrackedApplication` | Takip bağlantısıyla güncelleme: kurallar (süre, durum, dosya sahipliği) girişli güncellemeyle aynıdır. |
 | `myApplications` | — |
 | `listApplications` | — |
 | `previousRejections` | Önceki yıllarda (başka etkinlikte) reddedilenler öğrenci numarasıyla tespit edilir (kabul testi 03). |
@@ -56,6 +58,12 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 | Fonksiyon | Açıklama |
 |---|---|
 | `fetchGithubSnapshot` | GitHub API ile herkese açık profil özeti. Kesinti/zaman aşımında null döner: sistem çalışmaya devam eder (kabul testi 21). |
+
+### `modules/application/track.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `applicationIdFromTrackToken` | — |
 
 ### `modules/archive/archive.service.ts`
 
@@ -291,6 +299,7 @@ Tüm servis fonksiyonları ilk parametre olarak `Principal` (oturumdaki kullanı
 | `notifyUsers` | — |
 | `notifyEventRole` | — |
 | `myNotifications` | — |
+| `unreadCount` | — |
 | `markRead` | Yalnızca kendi bildirimini okundu işaretler (where içinde userId: IDOR yok). |
 
 ### `modules/notify/notify.service.ts`

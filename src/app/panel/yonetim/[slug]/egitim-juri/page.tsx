@@ -59,10 +59,10 @@ async function Content({ params }: { params: Promise<{ slug: string }> }) {
             {sessions.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-3 py-2.5">
                 <span className="min-w-0 flex-1"><span className="font-semibold">{x.title}</span><span className="block text-xs text-muted">{fmtDate.format(x.startsAt)} · {x.location} · {x.plannedMinutes} dk · {x.staff.length} görevli</span></span>
-                <Link href={`/panel/egitim/${x.id}`} className="font-pixel text-xs text-lime">Yoklama ▸</Link>
+                <Link href={`/panel/egitim/${x.id}`} className="text-xs font-semibold text-lime">Yoklama ▸</Link>
                 {!locked && (
                   <details className="w-full">
-                    <summary className="cursor-pointer font-pixel text-xs text-lavender">Düzenle</summary>
+                    <summary className="cursor-pointer text-xs font-semibold text-lavender">Düzenle</summary>
                     <MiniForm action={updateSessionAction} submit="Oturumu güncelle" className="mt-3 space-y-3 border-l-2 border-line pl-4">
                       <input type="hidden" name="sessionId" value={x.id} />
                       <SessionFields staff={staff} value={x} />
@@ -94,7 +94,7 @@ async function Content({ params }: { params: Promise<{ slug: string }> }) {
       <Panel title="Jüri kriterleri (değerlendirme başlayınca kilitlenir)" className="lg:col-span-7">
         <MiniForm action={juryCriteriaAction} submit="Kriterleri kaydet" className="space-y-2">
           <input type="hidden" name="eventId" value={e.id} />
-          <div className="grid grid-cols-[1fr_5rem_4rem_4rem] gap-2 font-pixel text-[0.6rem] uppercase text-muted"><span>Kriter</span><span>Ağırlık</span><span>Min</span><span>Maks</span></div>
+          <div className="grid grid-cols-[1fr_5rem_4rem_4rem] gap-2 text-xs font-semibold text-muted"><span>Kriter</span><span>Ağırlık</span><span>Min</span><span>Maks</span></div>
           {rows.map((c, i) => (
             <div key={i} className="grid grid-cols-[1fr_5rem_4rem_4rem] gap-2">
               <input name={`n${i}`} defaultValue={c?.name} placeholder={i === 0 ? "ör. Temaya uygunluk" : ""} className={inputCls} aria-label={`Kriter ${i + 1}`} />

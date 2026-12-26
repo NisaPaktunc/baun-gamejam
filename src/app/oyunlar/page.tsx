@@ -28,7 +28,7 @@ async function Gallery({ searchParams }: { searchParams: Promise<{ q?: string; e
                   {g.finalVersion?.isHtml5 && <span className="absolute right-2 top-2"><Badge tone="lime">Tarayıcıda oyna</Badge></span>}
                 </div>
                 <div className="p-4">
-                  <p className="font-pixel text-[0.65rem] text-muted">{g.event.name} · {g.genre} · {g.engine}</p>
+                  <p className="text-xs font-semibold text-muted">{g.event.name} · {g.genre} · {g.engine}</p>
                   <h2 className="font-display text-xl font-bold group-hover:text-lime">{g.title}</h2>
                   <p className="text-sm text-muted">{g.team.name}</p>
                   {g.awards.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{g.awards.map((a) => <Badge key={a.category.name} tone="violet">★ {a.category.name} #{a.rank}</Badge>)}</div>}

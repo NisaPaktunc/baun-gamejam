@@ -5,8 +5,9 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   "auth.activation": { subject: "Hesabınızı etkinleştirin", body: "Merhaba {{name}},\n\nHesabınızı etkinleştirip şifrenizi belirlemek için: {{url}}" },
   "staff.invited": { subject: "{{event}} ekibine davet edildiniz", body: "Merhaba {{name}},\n\n{{event}} etkinliğine {{role}} olarak eklendiniz. Başlamak için (ilk kez giriyorsanız şifrenizi belirleyerek): {{url}}" },
   announcement: { subject: "{{title}}", body: "Merhaba {{name}},\n\n{{body}}" },
-  "application.received": { subject: "{{event}} başvurunuz alındı", body: "Merhaba {{name}},\n\n{{event}} için başvurunuz alındı. Sonucu panelinizden takip edebilirsiniz." },
+  "application.received": { subject: "{{event}} başvurunuz alındı", body: "Merhaba {{name}},\n\n{{event}} için başvurunuz alındı. Başvurunuzun durumunu görmek ve son tarihe kadar düzenlemek için: {{url}}\n\nBu bağlantı size özeldir, paylaşmayın." },
   "application.accepted": { subject: "{{event}} başvurunuz kabul edildi", body: "Tebrikler {{name}}!\n\n{{event}} için kabul edildiniz. Aşağıdaki bağlantıdan giriş yapıp (ilk kez giriyorsanız şifrenizi belirleyip) katılımınızı {{deadline}} tarihine kadar onaylayın: {{url}}" },
+  "application.waitlisted": { subject: "{{event}} için yedek listedesiniz", body: "Merhaba {{name}},\n\n{{event}} için yedek listeye alındınız. Yer açılırsa sizi sırayla e-postayla davet edeceğiz. Durumunuzu görmek için: {{url}}" },
   "application.rejected": { subject: "Başvuru sonucu", body: "Merhaba {{name}},\n\n{{event}} için başvurunuzu kabul edemedik. Sonraki etkinliklerde başvurunuza öncelik tanınacaktır." },
 };
 
@@ -14,9 +15,10 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 /** Organizatörün düzenleyebildiği şablonlar ve her birinde kullanılabilen alanlar. */
 export const TEMPLATE_FIELDS: Record<string, string[]> = {
-  "application.received": ["name", "event"],
+  "application.received": ["name", "event", "url"],
   "application.accepted": ["name", "event", "deadline", "url"],
-  "application.rejected": ["name", "event"],
+  "application.waitlisted": ["name", "event", "url"],
+  "application.rejected": ["name", "event", "url"],
   announcement: ["name", "title", "body"],
   "staff.invited": ["name", "event", "role", "url"],
 };
