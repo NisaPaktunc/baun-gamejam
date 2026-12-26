@@ -31,7 +31,7 @@ Servisler `src/modules/` altındadır. Organizatör ekranları `/panel/yonetim/[
 | 21 | Mimari ve veritabanı | | [mimari](architecture.md), [ER](er-diagram.md), [yedekleme](backup.md) | `db-constraints` |
 | 22 | Kimlik ve yetki | `auth` | [yetki matrisi](authorization-matrix.md) | `auth`, `authz` |
 | 23 | Web ve API güvenliği | `src/lib/`, `next.config.ts` | [güvenlik raporu](security-report.md) | [güvenlik kontrolleri](security-checks.md) |
-| 24 | Dosya ve kişisel veri | `files`, `maintenance` | [güvenlik raporu](security-report.md), [saklama](limitations.md#veri-saklama) | `unit/files`, `storage`, `delivery` |
+| 24 | Dosya ve kişisel veri | `files`, `maintenance` | [güvenlik raporu](security-report.md), [saklama](limitations.md#veri-saklama) | `unit/files`, `storage`, `upload`, `delivery` |
 | 25 | Arayüz, performans, test | | [performans](performance.md), [test raporu](test-report.md) | `tests/e2e` |
 | 26 | Kabul testleri | | [kabul testleri](acceptance-tests.md) | 24 maddenin tamamı |
 | 27 | Teslim | | [teslim listesi](delivery.md) | |

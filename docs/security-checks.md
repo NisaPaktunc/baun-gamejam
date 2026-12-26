@@ -1,8 +1,8 @@
 # Çalışan uygulamada güvenlik kontrolleri
 
-Üretim: 2026-12-26T18:39:15.431Z · Komut: `node scripts/security-check.mjs`
+Üretim: 2026-12-26T19:08:02.909Z · Komut: `node scripts/security-check.mjs`
 
-**Sonuç:** 26/26 kontrol geçti, 0 başarısız
+**Sonuç:** 28/28 kontrol geçti, 0 başarısız
 
 Yerel üretim derlemesine (`next build` + `next start`) ve sentetik demo verisine karşı gerçek HTTP istekleriyle yapılır. “Kontrol” satırları, engelin herkese değil yalnızca yetkisize uygulandığını gösterir.
 
@@ -26,6 +26,8 @@ Yerel üretim derlemesine (`next build` + `next start`) ve sentetik demo verisin
 | Yetki | `/api/cron` anahtarsız ve yanlış anahtarla reddedilir | ✅ | 401, 401 |
 | Hata yönetimi | Biçimi bozuk kimlik sunucu hatası üretmez | ✅ | HTTP 422 |
 | Dosya | Özel dosya `attachment`, `no-store` ve `sandbox` politikasıyla iner | ✅ | üç başlık da var |
+| Yükleme | Ziyaretçi 10 MB üstünde yükleme başlatamaz | ✅ | HTTP 422 |
+| Yükleme | Başkasının yüklemesine parça eklenemez (oturumsuz, başka kullanıcı: 404); sahibi ekler (kontrol: 204) | ✅ | 404, 404, 204 |
 | XSS | `/etkinlikler` adresindeki betik sayfaya ham olarak yazılmaz | ✅ | HTTP 200 |
 | XSS | `/belge-dogrula/` adresindeki betik sayfaya ham olarak yazılmaz | ✅ | HTTP 200 |
 | Enjeksiyon | Aramada SQL enjeksiyonu denemesi hata üretmez | ✅ | HTTP 200 |

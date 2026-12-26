@@ -92,6 +92,14 @@ check("Hata yönetimi", "Biçimi bozuk kimlik sunucu hatası üretmez", bad.stat
 const file = (await organizer.get(`/api/files/${transcript}`)).headers();
 check("Dosya", "Özel dosya `attachment`, `no-store` ve `sandbox` politikasıyla iner", /^attachment/.test(file["content-disposition"]) && /no-store/.test(file["cache-control"]) && /sandbox/.test(file["content-security-policy"]), "üç başlık da var");
 
+// Parçalı yükleme
+const tooBig = await fetch(`${base}/api/uploads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "t.pdf", size: 11 * 1024 * 1024 }) });
+check("Yükleme", "Ziyaretçi 10 MB üstünde yükleme başlatamaz", tooBig.status === 422, `HTTP ${tooBig.status}`);
+const { id: uploadId } = await (await participant.ctx.request.post(`${base}/api/uploads`, { data: { name: "t.pdf", size: 5 } })).json();
+const chunkUrl = `${base}/api/uploads/${uploadId}?i=0`, chunk = Buffer.from("%PDF-");
+const puts = [(await fetch(chunkUrl, { method: "PUT", body: chunk })).status, (await organizer.ctx.request.put(chunkUrl, { data: chunk })).status(), (await participant.ctx.request.put(chunkUrl, { data: chunk })).status()];
+check("Yükleme", "Başkasının yüklemesine parça eklenemez (oturumsuz, başka kullanıcı: 404); sahibi ekler (kontrol: 204)", puts.join() === "404,404,204", puts.join(", "));
+
 // Girdi yansıtma
 const xss = "<script>alert(1)</script>";
 for (const p of [`/etkinlikler?q=${encodeURIComponent(xss)}`, `/belge-dogrula/${encodeURIComponent(xss)}`]) {

@@ -34,7 +34,7 @@ Ardından uygulamanın `DATABASE_URL` değeri yeni veritabanına çevrilir.
 |---|---|
 | `pg_dump` ile yedek | Başarılı, 0,4 MB |
 | Boş veritabanına `pg_restore` | Hatasız |
-| `prisma migrate status` | 9 migrasyon, şema güncel |
-| İki veritabanının karşılaştırılması (satır sayısı ve içerik özeti) | 70 tablo (migrasyon geçmişi dahil) ve 509 satır birebir aynı |
+| `prisma migrate status` | 10 migrasyon, şema güncel |
+| İki veritabanının karşılaştırılması (satır sayısı ve içerik özeti) | 72 tablo (migrasyon geçmişi dahil) ve 510 satır birebir aynı |
 
 Canlı (Neon) veritabanından geri yükleme denenmedi. Gerçek kullanımda her etkinlikten önce ayrı bir veritabanına deneme yapılması önerilir.

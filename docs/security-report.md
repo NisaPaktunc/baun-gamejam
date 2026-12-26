@@ -4,7 +4,7 @@ Tarih: 26 Aralık 2026 · Kapsam: ödevin 22, 23 ve 24. bölümleri · Tehditler
 
 ## Sonuç
 
-Çalıştırılan kontrollerde açık kalan yüksek veya orta önemde bir bulgu yok. İnceleme sırasında bir hata düzeltildi; düşük önemde dört konu aşağıda açık olarak duruyor.
+Çalıştırılan kontrollerde açık kalan yüksek veya orta önemde bir bulgu yok. İnceleme sırasında bir hata düzeltildi; düşük önemde beş konu aşağıda açık olarak duruyor.
 
 Bu, geliştirme sırasında yapılan bir öz değerlendirmedir. Bağımsız bir sızma testi ya da OWASP ASVS'nin madde madde denetimi yapılmadı.
 
@@ -13,7 +13,7 @@ Bu, geliştirme sırasında yapılan bir öz değerlendirmedir. Bağımsız bir 
 | Kontrol | Ortam | Sonuç |
 |---|---|---|
 | Güvenlik davranışı içeren birim ve entegrasyon testleri | Yerel, PostgreSQL 16 | Tamamı geçti ([test raporu](test-report.md)) |
-| 26 HTTP kontrolü: oturum çerezi, CSRF, hız sınırı, enjeksiyon, yetki, dosya, oyun izolasyonu, başlıklar, gizli bilgi | Yerel üretim derlemesi, demo verisi | 26/26 ([ayrıntı](security-checks.md)) |
+| 28 HTTP kontrolü: oturum çerezi, CSRF, hız sınırı, enjeksiyon, yetki, dosya, parçalı yükleme, oyun izolasyonu, başlıklar, gizli bilgi | Yerel üretim derlemesi, demo verisi | 28/28 ([ayrıntı](security-checks.md)) |
 | `npm audit` (geliştirme bağımlılıkları dahil) | Kilit dosyası | 0 bilinen açık |
 | Git geçmişinde gizli bilgi araması: `.env`, anahtar ve yedek dosyaları, yaygın anahtar biçimleri, veritabanı ve SMTP adresleri | Tüm geçmiş | Bulunmadı (yalnızca yerel ve örnek değerler) |
 | Canlı sitenin yanıt başlıkları ve oturumsuz istekler | https://baun-gamejam.vercel.app | HTTP, HTTPS'ye yönleniyor; CSP, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` var; `/api/cron` anahtarsız 401, `/.env` 404 |
@@ -33,7 +33,7 @@ CI her gönderimde testleri ve `npm audit` kontrolünü (yüksek ve kritik açı
 | XSS | React kaçışlaması, CSP; ham HTML yalnızca sabit tema betiğinde | HTTP kontrolü, kod taraması |
 | CSRF | `Origin` kontrolü ve `SameSite=Lax` | HTTP kontrolü (yabancı kaynaktan gelen giriş isteği reddedildi) |
 | IDOR/BOLA | Kaynak sahipliği serviste kontrol edilir | HTTP kontrolü: transkript, belge ve rapor uçları |
-| API hız sınırı | Giriş, kayıt, sıfırlama, başvuru, paylaşım, yorum ve oy | Kabul testi 24, HTTP kontrolü |
+| API hız sınırı | Giriş, kayıt, sıfırlama, başvuru, dosya yükleme, paylaşım, yorum ve oy | Kabul testi 24, HTTP kontrolü |
 | Güvenli hata mesajı | `toSafeError` | `errors.test.ts` |
 | Denetim kaydı | `AuditLog`; organizatör ekranı | Entegrasyon testleri |
 | **24** Dosya kontrolü | İçerik imzası, boyut, PDF etkin içerik, zip sınırı, kota, rastgele ad | Kabul testi 19, `unit/files.test.ts` |
@@ -50,6 +50,7 @@ CI her gönderimde testleri ve `npm audit` kontrolünü (yüksek ve kritik açı
 | Düşük | Oturumsuz istek, var olan özel bir dosyada 401, olmayan dosyada 404 alıyor; dosya kimliğini bilen biri varlığını anlayabilir. Kimlikler rastgele üretilir ve içerik verilmez. | Açık |
 | Düşük | CSP, satır içi betiklere izin veriyor (`unsafe-inline`). Sayfalar kısmen statik üretildiği için nonce kullanılamıyor. | Açık |
 | Düşük | Yönetici ve organizatör için iki adımlı giriş yok. | Açık |
+| Düşük | Parça yükleme ucu, `Content-Length` başlığı olmayan bir isteğin gövdesini boyutunu denetlemeden önce okuyor. Vercel istek gövdesini kendisi sınırlar; kendi sunucuda öndeki ters vekilde gövde sınırı tanımlanmalı. | Açık |
 | Düşük | Yüklenen dosyalar antivirüsten geçmiyor; yalnızca içerik denetimi yapılıyor. | Açık |
 
 ## Kapsam dışı kalanlar

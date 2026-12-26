@@ -36,6 +36,7 @@ Yöntem: varlıklar → güven sınırları → STRIDE tehditleri → kontroller
 | I | Arşivde kişisel veri | Arşiv sorgusu yalnız ad-soyad/rol seçer (açık seçim listesi) | `community.test.ts` |
 | I | Hata mesajında iç bilgi | `toSafeError`; loglarda kişisel veri yok | `errors.test.ts` |
 | **D**oS | Toplu başvuru/oy/yorum | DB tabanlı hız sınırı; sayfalama ve üst sınırlar; dosya boyutu ve kullanıcı kotası | `jam.test.ts` (oy), [güvenlik kontrolleri](security-checks.md) (giriş) |
+| D | Geçici yüklemelerle veritabanını doldurma | Kullanıcı ve IP başına hız sınırı; bekleyen toplam 200 MB; bir saatlik ömür; ziyaretçiye 10 MB | `upload.test.ts` |
 | **E**levation of privilege | Organizatörün başka etkinlikte işlem yapması | Rol atamaları etkinlik kapsamlı; `can(p, perm, eventId)` | Kabul 07 |
 | E | Ayrılan üyenin erişiminin sürmesi | Takım alanı yetkisi üyelikten türetilir; rol kaldırılır | Kabul 12 |
 | E | Yüklenen HTML5 oyunun oturuma erişmesi | Oyun sunucuda çalışmaz; `CSP: sandbox allow-scripts` (allow-same-origin yok → opak köken); imzalı kısa ömürlü bağlantı; `GAME_ORIGIN` ile ayrı alan adı | Kabul 23 |
@@ -57,7 +58,7 @@ Yöntem: varlıklar → güven sınırları → STRIDE tehditleri → kontroller
 
 ## CSRF
 
-Server action'lar yalnızca POST ile çağrılır ve Next.js `Origin` ↔ `Host` eşleşmesini zorunlu kılar; oturum çerezi `SameSite=Lax`. Durum değiştiren GET uç noktası yoktur (`/api/cron` Bearer anahtarı ister).
+Server action'lar yalnızca POST ile çağrılır ve Next.js `Origin` ↔ `Host` eşleşmesini zorunlu kılar; oturum çerezi `SameSite=Lax`. Parçalı yükleme uçları (`/api/uploads`) oturumu yalnızca bu çerezden tanır, bu yüzden başka siteden gelen istek kullanıcı adına çalışmaz. Durum değiştiren GET uç noktası yoktur (`/api/cron` Bearer anahtarı ister).
 
 ## Dosya güvenliği
 

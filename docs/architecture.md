@@ -50,7 +50,7 @@ flowchart LR
 
 ## Veri modeli
 
-69 tablo, 76 yabancı anahtar ([ER diyagramı](er-diagram.md)). Temel kararlar:
+71 tablo, 78 yabancı anahtar ([ER diyagramı](er-diagram.md)). Temel kararlar:
 
 - **Etkinlik merkezde:** Başvuru, eğitim, takım, oyun, jüri, bütçe ve belge kayıtları `eventId` taşır ya da bir etkinlik kaydına bağlıdır. Yeni etkinlik yeni satırlar demektir; geçmiş etkinliklerin satırları değişmez.
 - **Kişi ve rol ayrı:** `User` tek kayıttır; `RoleAssignment(userId, role, eventId)` aynı kişiye farklı etkinliklerde farklı roller verir.

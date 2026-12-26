@@ -10,6 +10,8 @@ const out = ["# API", "", "Otomatik üretilir: `node scripts/api-doc.mjs > docs/
   "## HTTP route'ları", "",
   "| Yöntem | Yol | Açıklama |", "|---|---|---|",
   "| GET | `/api/files/{id}` | Dosya indirme (özel dosyalar yalnızca yetkiliye, `attachment` + sandbox CSP; videoda `Range` desteği) |",
+  "| POST | `/api/uploads` | 4 MB'ı aşan dosya için parçalı yükleme başlatır: `{ name, size }` → `{ id }` (ziyaretçi en fazla 10 MB; hız sınırlı) |",
+  "| PUT | `/api/uploads/{id}?i={sıra}` | Dosyanın bir parçasını (ham bayt, en fazla 3 MB) geçici saklar; yalnızca yüklemeyi başlatan |",
   "| GET | `/api/export/{rapor, rapor-pdf, basvurular, butce, hakedis}?event={id}` | CSV ve PDF dışa aktarma (yetki serviste) |",
   "| GET | `/api/certificates/{id}/pdf` | Belge PDF'i (sahibi veya organizatör) |",
   "| GET | `/api/play/{imzalı-token}/{dosya}` | HTML5 oyun dosyası (sandbox CSP, opak köken) |",
