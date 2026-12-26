@@ -65,6 +65,7 @@ Tüm demo hesapların şifresi seed sırasında verilen `SEED_DEMO_PASSWORD` de�
 | `node scripts/test-report.mjs` | Test raporu (kullanımı dosyanın başında) |
 | `node scripts/security-check.mjs` | Çalışan yerel üretim derlemesinde güvenlik kontrolleri (kullanımı dosyanın başında) |
 | `node scripts/perf.mjs` | Yük ölçümü |
+| `node scripts/live-check.mjs` | Canlı siteyi her demo hesabıyla dener (kullanımı dosyanın başında) |
 
 ## Ortam değişkenleri
 

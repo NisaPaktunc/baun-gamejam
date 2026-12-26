@@ -55,7 +55,7 @@ CI her gönderimde testleri ve `npm audit` kontrolünü (yüksek ve kritik açı
 
 ## Kapsam dışı kalanlar
 
-- Canlı sitede oturum açılarak yetki denemesi ve saldırı amaçlı istek yapılmadı; bunlar yerel üretim derlemesinde denendi.
+- Canlı sitede demo hesaplarıyla yalnızca normal kullanım denendi ([canlı deneme](delivery.md#canlı-deneme)). Yetki aşma ve saldırı amaçlı istek yapılmadı; bunlar yerel üretim derlemesinde denendi.
 - Vercel ve Neon hesaplarının ayarları incelenmedi.
 - Yoğun trafik (DDoS) dayanımı ölçülmedi.
 

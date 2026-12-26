@@ -19,8 +19,13 @@
 | Üç örnek etkinlik | 2027 başvurusu açık · 2026 Jam aşamasında · 2025 arşivlenmiş |
 | Sürüm notları | [CHANGELOG](../CHANGELOG.md) |
 
+## Canlı deneme
+
+26 Aralık 2026'da `scripts/live-check.mjs` canlı sitede çalıştırıldı (GitHub Actions › **Canlı siteyi dene**): 7 demo hesabının tamamı giriş yaptı, rollerine ait 67 sayfa hatasız açıldı, 9,5 MB'lık transkript yüklenip aynen geri indirildi.
+
 ## Teslimden hemen önce
 
+- [ ] Canlıda `SMTP_URL` ve `MAIL_FROM` tanımlanmalı. 26 Aralık 2026 itibarıyla tanımlı değil: e-postalar kuyrukta bekliyor, kabul edilen adaya aktivasyon bağlantısı ulaşmıyor.
 - [ ] Depo özel (private) durumda. Değerlendirecek kişiye GitHub'da erişim verilmeli ya da depo herkese açılmalı.
 - [ ] Canlıdaki demo verisi yenilenmeli: örnek etkinliklerin tarihleri verinin yüklendiği güne göre hesaplanır.
-- [ ] Canlıdaki demo hesaplarının parolası belgelerdeki örnek paroladan farklı olmalı ve değerlendirene ayrıca iletilmeli.
+- [ ] Canlıdaki demo hesaplarının parolası belgelerdeki örnek paroladan farklıdır; değerlendirene ayrıca iletilmeli.
