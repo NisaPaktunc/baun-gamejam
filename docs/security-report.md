@@ -1,6 +1,6 @@
 # Güvenlik raporu
 
-Tarih: 26 Aralık 2026 · Kapsam: ödevin 22, 23 ve 24. bölümleri · Tehditler ve kontroller: [tehdit analizi](threat-model.md)
+Tarih: 28 Aralık 2026 · Kapsam: ödevin 22, 23 ve 24. bölümleri · Tehditler ve kontroller: [tehdit analizi](threat-model.md)
 
 ## Sonuç
 
@@ -13,7 +13,7 @@ Bu, geliştirme sırasında yapılan bir öz değerlendirmedir. Bağımsız bir 
 | Kontrol | Ortam | Sonuç |
 |---|---|---|
 | Güvenlik davranışı içeren birim ve entegrasyon testleri | Yerel, PostgreSQL 16 | Tamamı geçti ([test raporu](test-report.md)) |
-| 28 HTTP kontrolü: oturum çerezi, CSRF, hız sınırı, enjeksiyon, yetki, dosya, parçalı yükleme, oyun izolasyonu, başlıklar, gizli bilgi | Yerel üretim derlemesi, demo verisi | 28/28 ([ayrıntı](security-checks.md)) |
+| 29 HTTP kontrolü: oturum çerezi, CSRF, hız sınırı, enjeksiyon, yetki, dosya, parçalı yükleme, oyun izolasyonu, başlıklar, gizli bilgi | Yerel üretim derlemesi, demo verisi | 29/29 ([ayrıntı](security-checks.md)) |
 | `npm audit` (geliştirme bağımlılıkları dahil) | Kilit dosyası | 0 bilinen açık |
 | Git geçmişinde gizli bilgi araması: `.env`, anahtar ve yedek dosyaları, yaygın anahtar biçimleri, veritabanı ve SMTP adresleri | Tüm geçmiş | Bulunmadı (yalnızca yerel ve örnek değerler) |
 | Canlı sitenin yanıt başlıkları ve oturumsuz istekler | https://baun-gamejam.vercel.app | HTTP, HTTPS'ye yönleniyor; CSP, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` var; `/api/cron` anahtarsız 401, `/.env` 404 |

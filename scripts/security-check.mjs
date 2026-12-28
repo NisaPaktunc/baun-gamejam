@@ -34,10 +34,11 @@ async function login(email) {
 }
 const status = async (who, p) => (who ? (await who.get(p)).status() : (await fetch(base + p, { redirect: "manual" })).status);
 
-const [participant, organizer, instructor] = [
+const [participant, organizer, instructor, admin] = [
   await login("demo-katilimci@ogr.balikesir.edu.tr"),
   await login("demo-organizator@balikesir.edu.tr"),
   await login("demo-egitmen@balikesir.edu.tr"),
+  await login("demo-admin@balikesir.edu.tr"),
 ];
 const event = (await one(`SELECT id FROM "Event" WHERE slug = 'game-jam-2026'`)).id;
 const me = (await one(`SELECT id FROM "User" WHERE email = 'demo-katilimci@ogr.balikesir.edu.tr'`)).id;
@@ -83,6 +84,8 @@ for (const [label, who] of [["oturumsuz", null], ["başka katılımcı", partici
   const got = await status(who, `/api/certificates/${certificate}/pdf`);
   check("Yetki", `Başkasının belge PDF'i, ${label}: reddedilir`, [401, 403, 404].includes(got), `HTTP ${got}`);
 }
+const auditVisible = await Promise.all([participant, instructor, organizer, admin].map(async (who) => (await (await who.get("/panel/denetim")).text()).includes("kayıt · sayfa")));
+check("Yetki", "Sistem geneli denetim kaydı katılımcıya, eğitmene ve organizatöre kapalı; yöneticiye açık (kontrol)", auditVisible.join() === "false,false,false,true", auditVisible.map((v) => (v ? "açık" : "kapalı")).join(", "));
 const cron = [await status(null, "/api/cron"), (await fetch(`${base}/api/cron`, { headers: { Authorization: "Bearer yanlis" } })).status];
 check("Yetki", "`/api/cron` anahtarsız ve yanlış anahtarla reddedilir", cron.every((s) => s === 401), cron.join(", "));
 const bad = await fetch(`${base}/api/export/rapor?event=x`);
