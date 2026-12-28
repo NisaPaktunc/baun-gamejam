@@ -2,9 +2,12 @@
 import { notFound } from "next/navigation";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { after } from "next/server";
 import { getPrincipal } from "@/lib/auth/current";
 import { AppError } from "@/lib/errors";
 import { db } from "@/lib/db";
+import { eventFontStyle } from "@/lib/event-fonts";
+import { runDueJobs } from "@/modules/maintenance/jobs.service";
 import { getEventPage } from "@/modules/event/event.service";
 import { getArchive } from "@/modules/archive/archive.service";
 import { getResults } from "@/modules/jury/jury.service";
@@ -13,15 +16,12 @@ import { Countdown } from "@/components/countdown";
 import { SiteHeader, fmtDay } from "@/components/ui";
 
 const PHASE_TR = { APPLICATION: "Başvuru", TRAINING: "Eğitim", JAM: "Game Jam", RESULTS: "Sonuçlar" } as const;
-const FONT: Record<string, string> = {
-  Inter: "Inter, var(--font-body), system-ui, sans-serif", Poppins: "Poppins, var(--font-body), sans-serif", "Space Grotesk": "var(--font-body), sans-serif",
-  Nunito: "Nunito, 'Trebuchet MS', sans-serif", Merriweather: "Merriweather, Georgia, 'Times New Roman', serif", "JetBrains Mono": "'JetBrains Mono', ui-monospace, Menlo, monospace",
-};
 const HERO: Record<string, string> = { centered: "text-center items-center", split: "items-start md:max-w-[70%]", fullbleed: "items-start min-h-[22rem] justify-end" };
 
 async function EventView({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ onizleme?: string }> }) {
   const [{ slug }, { onizleme }] = await Promise.all([params, searchParams]);
   const p = await getPrincipal();
+  after(() => runDueJobs());
   const e = await getEventPage(p, slug, onizleme ? Number(onizleme) : undefined).catch((err) => {
     if (err instanceof AppError && err.code === "NOT_FOUND") notFound();
     throw err;
@@ -39,7 +39,7 @@ async function EventView({ params, searchParams }: { params: Promise<{ slug: str
   const applyOpen = !!appPhase && appPhase.startsAt <= now && now <= appPhase.endsAt && e.status === "PUBLISHED";
   const layout = (e.theme?.layout ?? { sections: ["hero", "countdown", "about", "schedule", "sponsors", "faq", "games"], heroStyle: "centered" }) as { sections: string[]; heroStyle: string };
   const on = (k: string) => layout.sections.includes(k);
-  const style = { "--event-primary": e.theme?.primaryColor ?? "#7c3aed", "--event-secondary": e.theme?.secondaryColor ?? "#c4f542", fontFamily: FONT[e.theme?.fontFamily ?? "Space Grotesk"] } as CSSProperties;
+  const style = { "--event-primary": e.theme?.primaryColor ?? "#7c3aed", "--event-secondary": e.theme?.secondaryColor ?? "#c4f542", ...eventFontStyle(e.theme?.fontFamily) } as CSSProperties;
   const names = (r: string) => people.filter((x) => x.role === r).map((x) => x.user.fullName);
 
   const blocks: Record<string, ReactNode> = {

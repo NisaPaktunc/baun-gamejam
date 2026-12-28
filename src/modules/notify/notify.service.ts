@@ -46,7 +46,7 @@ const templateSchema = z.object({
 });
 
 /** Kabul e-postasında bağlantı ve son tarih zorunludur: yoksa öğrenci katılımını onaylayamaz. */
-const REQUIRED: Record<string, string[]> = { "application.accepted": ["url", "deadline"], "staff.invited": ["url"], announcement: ["body"] };
+const REQUIRED: Record<string, string[]> = { "application.accepted": ["url", "deadline"], "staff.invited": ["url"], announcement: ["body"], reminder: ["body"] };
 
 export async function saveEmailTemplate(p: Principal | null, input: unknown) {
   const { eventId, key, ...d } = templateSchema.parse(input);

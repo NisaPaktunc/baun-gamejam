@@ -15,10 +15,11 @@ const stamp = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "
 type Row = [label: string, value: number | string];
 
 /** Etkinlik raporu (A4 PDF): panelle aynı verileri kullanır; yetkiyi eventDashboard kontrol eder. Kişisel veri içermez. */
-export async function eventReportPdf(p: Principal | null, eventId: string) {
-  const d = await eventDashboard(p, eventId);
+export async function eventReportPdf(p: Principal | null, eventId: string, filter?: unknown) {
+  const d = await eventDashboard(p, eventId, filter);
   const event = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { name: true, year: true, location: true } });
   const entries = (o: Record<string, number>): Row[] => Object.entries(o).map(([k, v]) => [TR[k] ?? k, v]);
+  const only = d.filter.labels.length ? ` · yalnızca ${d.filter.labels.join(", ")}` : "";
   const sections: { title: string; rows: Row[]; bars?: boolean }[] = [
     { title: "Özet", rows: [
       ["Başvuru", d.applications.total], ["Kontenjan", `${d.applications.quotas.programmer} yazılımcı, ${d.applications.quotas.designer} tasarımcı`], ["Tekrar başvuran", d.applications.repeatApplicants],
@@ -46,6 +47,7 @@ export async function eventReportPdf(p: Principal | null, eventId: string) {
   y -= 20;
   page.drawText([String(event.year), event.location, `Oluşturulma: ${stamp.format(new Date())}`].filter(Boolean).join(" · "), { x: 50, y, size: 9, font: f, color: soft });
   y -= 30;
+  if (only) { const note = `Başvuru sayıları filtreli${only}`; page.drawText(note, { x: 50, y: y + 14, size: fitSize(note, f, 9, 495), font: f, color: accent }); }
   for (const s of sections) {
     if (!s.rows.length) continue;
     need(24 + Math.min(s.rows.length, 4) * 17);

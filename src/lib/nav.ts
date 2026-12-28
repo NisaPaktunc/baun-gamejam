@@ -21,6 +21,7 @@ export function navItemsFor(p: Principal | null, unread = 0): { primary: NavItem
     has("PARTICIPANT") && { href: "/panel/kamp", label: "Eğitim", icon: "book" },
     has("PARTICIPANT") && { href: "/panel/takim", label: "Takım", icon: "team" },
     has("SYSTEM_ADMIN") && { href: "/panel/kullanicilar", label: "Kullanıcılar", icon: "user" },
+    has("SYSTEM_ADMIN") && { href: "/panel/denetim", label: "İşlem kayıtları", icon: "scroll" },
     student && !has("PARTICIPANT") && applications,
   ]);
   const room = MAX_PRIMARY - 2; // ana sayfa ve bildirimler her zaman önde

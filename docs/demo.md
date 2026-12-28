@@ -40,5 +40,5 @@ Etkinlikler: **2027** başvurusu açık, **2026** eğitim bitti ve Jam sürüyor
    - Aynı sayfada manuel yoklama, materyal ekleme, soruları yanıtlama, değişiklik geçmişi.
 5. **Organizatör** — `/panel/yonetim/game-jam-2026`, 5 bölüm (Genel, Başvurular, Eğitim, Jam ve sonuçlar, Ayarlar ve diğer): Özet (dağılım grafikleri, CSV ve PDF rapor, aşamalar), Başvurular (puanlama, GitHub özeti, asil/yedek), Takımlar, Eğitim & jüri (oturum düzenleme, ekip daveti), Jam (tema, süre uzatma, destek talepleri), Duyurular (e-posta durumu ve şablonları), Sonuçlar (sıralama, ödül, oyunu yayınla, sertifika üret/iptal, belge metni), Medya (moderasyon kuyruğu), Bütçe, Hakediş (süre onayı, ödeme onayı), Ayarlar (kontenjan, eşikler, kriterler, tema sürümü, logo ve kapak ön izle/yayınla, SSS, sponsor), Denetim kaydı.
 6. **Jüri** — `/panel/juri` → “Yankı Labirenti”: kriter puanları, taslak kaydet, gönder (gönderince kilitlenir).
-7. **Yönetici** — `/panel/kullanicilar` rol atama, `/panel/fakulteler` fakülte ve bölümler, `/panel/yonetim` yeni etkinlik ve yıllar arası karşılaştırma.
+7. **Yönetici** — `/panel/kullanicilar` rol atama, `/panel/fakulteler` fakülte ve bölümler, `/panel/denetim` işlem kayıtları, `/panel/yonetim` yeni etkinlik ve yıllar arası karşılaştırma.
 8. **Belge doğrulama** — bir sertifika PDF’indeki QR veya `/belge-dogrula/[seri]`.

@@ -35,7 +35,7 @@ CI her gönderimde testleri ve `npm audit` kontrolünü (yüksek ve kritik açı
 | IDOR/BOLA | Kaynak sahipliği serviste kontrol edilir | HTTP kontrolü: transkript, belge ve rapor uçları |
 | API hız sınırı | Giriş, kayıt, sıfırlama, başvuru, dosya yükleme, paylaşım, yorum ve oy | Kabul testi 24, HTTP kontrolü |
 | Güvenli hata mesajı | `toSafeError` | `errors.test.ts` |
-| Denetim kaydı | `AuditLog`; organizatör ekranı | Entegrasyon testleri |
+| Denetim kaydı | `AuditLog`; organizatör ekranı ve yalnızca yöneticiye açık sistem geneli ekran (`/panel/denetim`) | Entegrasyon testleri |
 | **24** Dosya kontrolü | İçerik imzası, boyut, PDF etkin içerik, zip sınırı, kota, rastgele ad | Kabul testi 19, `unit/files.test.ts` |
 | Özel ve genel dosya ayrımı | Özel dosya yalnızca yetkiliye, önbelleğe alınmadan | Kabul testi 06, HTTP kontrolü |
 | Oyun izolasyonu | Sunucuda çalışmaz; opak kökenli `sandbox` ve imzalı bağlantı | Kabul testi 23, HTTP kontrolü |

@@ -100,8 +100,9 @@ export async function updateTicket(p: Principal | null, ticketId: string, status
 }
 
 export async function workspace(p: Principal | null, teamId: string) {
-  await assertTeamAccess(p, teamId);
-  return db.team.findUnique({
+  const { team } = await assertTeamAccess(p, teamId);
+  const equipment = await db.inventoryItem.findMany({ where: { eventId: team.eventId, assignedTeamId: teamId }, orderBy: { name: "asc" }, select: { id: true, name: true, quantity: true, location: true } });
+  const t = await db.team.findUnique({
     where: { id: teamId },
     include: {
       members: { select: { userId: true, category: true, user: { select: { fullName: true } } } },
@@ -111,6 +112,7 @@ export async function workspace(p: Principal | null, teamId: string) {
       game: { include: { screenshots: { orderBy: { order: "asc" }, select: { fileId: true } }, credits: { select: { userId: true, role: true } }, versions: { orderBy: { version: "desc" }, select: { id: true, version: true, submittedAt: true, isHtml5: true } } } },
     },
   });
+  return t && { ...t, equipment };
 }
 
 /** Organizatör izleme ekranı: takım başına görev, devlog, teslim ve açık talep durumu. */

@@ -407,6 +407,7 @@ erDiagram
     String logoFileId FK "nullable"
     String profile "nullable"
     String repoUrl "nullable"
+    String workspace "nullable"
     DateTime createdAt
   }
   Team ||--o{ TeamMember : "team"

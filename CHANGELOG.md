@@ -7,6 +7,12 @@
 - Yedekleme belgesi gerçek geri yükleme denemesiyle güncellendi; çalışmayan `pg_dump` komutu düzeltildi.
 - Düzeltme: API'ye biçimi bozuk kimlik gönderilince sunucu hatası yerine 422 dönüyor.
 - Test: eş zamanlı başvuru ve eş zamanlı oyun teslimi.
+- Zamanlanmış işler (planlı duyuru, davet süresi, hatırlatma, e-posta) günlük cron'u beklemeden site ziyaretiyle de çalışır; en çok 10 dakikada bir.
+- Hatırlatmalar: başvuru son tarihi ve eğitim eklendi; hepsi e-postayla da gider. Süreler etkinlik ayarlarında, 0 kapatır.
+- Etkinlik temasındaki yazı tipi siteyle birlikte yüklenir ve başlıklar dahil etkinlik sayfasının tamamında görünür.
+- Raporlar rol, sınıf ve fakülteye göre süzülür; CSV ve PDF aynı filtreyi kullanır.
+- Organizatör takıma çalışma alanı ayırır; takım kendi alanını ve ekipmanını görür. Aynı alan iki takıma verilemez.
+- Yönetici için sistem geneli işlem kayıtları ekranı (`/panel/denetim`): giriş, şifre ve rol işlemleri dahil.
 
 ## 0.13.0 — Sadeleştirme
 - Başvuru takibi: girişsiz başvuran, e-postasındaki kişisel bağlantıyla (`/basvuru-takip`) durumunu görür ve son tarihe kadar bilgilerini düzeltir. Yedek listeye alınana artık e-posta gider.

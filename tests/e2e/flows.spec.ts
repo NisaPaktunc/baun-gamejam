@@ -290,3 +290,40 @@ test("organizatör: kapalı ayar bölümündeki hatalı alan açılır, düzelti
   await page.getByRole("button", { name: "Ayarları kaydet" }).click();
   await expect(page.getByText("Kaydedildi.")).toBeVisible();
 });
+
+test("rapor filtresi, çalışma alanı, tema yazı tipi ve yönetici işlem kaydı", async ({ browser }) => {
+  const org = await (await browser.newContext()).newPage();
+  await login(org, "demo-organizator@balikesir.edu.tr");
+  await org.goto("/panel/yonetim/game-jam-2026");
+  await org.selectOption("select[name=kategori]", "DESIGNER");
+  await org.getByRole("button", { name: "Filtrele" }).click();
+  await expect(org.getByText(/Tasarımcı filtresi:/)).toBeVisible();
+  await org.getByText("Raporları indir").click();
+  await expect(org.getByRole("link", { name: "Rapor PDF" })).toHaveAttribute("href", /kategori=DESIGNER/);
+
+  await org.goto("/panel/yonetim/game-jam-2026/takimlar");
+  const spaces = org.getByLabel("Çalışma alanı");
+  for (let i = 0; i < (await spaces.count()); i++) {
+    await spaces.nth(i).fill(`Salon ${i + 1}`);
+    await org.locator("form", { has: org.locator("input[name=workspace]") }).nth(i).getByRole("button", { name: "Kaydet" }).click();
+    await expect.poll(async () => { await org.reload(); return spaces.nth(i).inputValue(); }).toBe(`Salon ${i + 1}`);
+  }
+  const stu = await (await browser.newContext()).newPage();
+  await login(stu, "demo-katilimci@ogr.balikesir.edu.tr");
+  await stu.goto("/panel/takim");
+  await expect(stu.getByText(/Çalışma alanı: Salon \d/)).toBeVisible();
+
+  await org.goto("/panel/yonetim/game-jam-2026/ayarlar?bolum=gorunum");
+  await org.selectOption("select[name=fontFamily]", "Merriweather");
+  await org.check("input[name=activate]");
+  await org.getByRole("button", { name: "Yeni tema sürümü oluştur" }).click();
+  await expect.poll(async () => { await stu.goto("/etkinlik/game-jam-2026"); return stu.locator("h1").evaluate((e) => getComputedStyle(e).fontFamily); }).toMatch(/Merriweather/);
+  await expect.poll(() => stu.evaluate(() => [...document.fonts].some((f) => /Merriweather/.test(f.family) && f.status === "loaded"))).toBe(true);
+
+  const admin = await (await browser.newContext()).newPage();
+  await login(admin, "demo-admin@balikesir.edu.tr");
+  await admin.goto("/panel/denetim?tur=hesap");
+  await expect(admin.getByText("auth.login").first()).toBeVisible();
+  await org.goto("/panel/denetim");
+  await expect(org.getByText("auth.login")).toHaveCount(0);
+});

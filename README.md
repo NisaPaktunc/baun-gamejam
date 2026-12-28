@@ -20,7 +20,7 @@ Kullanıcı/rol/etkinlik yetkisi · sürümlü etkinlik teması · BAÜN e-posta
 | Organizatör | `/panel/yonetim/[slug]/…` | Genel bakış, CSV ve PDF rapor, aşamalar, başvuru puanlama/seçim, takımlar, eğitim, ekip daveti ve jüri kriterleri, Jam ve destek talepleri, duyurular, e-posta durumu ve şablonları, sonuçlar/ödül/yayın/sertifika, medya moderasyonu, bütçe ve lojistik, hakediş, ayarlar ve tema sürümleri, denetim kaydı |
 | Eğitmen | `/panel/egitim`, `/panel/egitim/[id]` | Oturumlar, süreli QR ve manuel yoklama, materyal, soru-cevap, geri bildirim, mentor talepleri, hakediş |
 | Jüri | `/panel/juri` | Kriterli değerlendirme, taslak ve kilitli gönderim |
-| Yönetici | `/panel/kullanicilar`, `/panel/fakulteler`, `/panel/yonetim` | Kullanıcı/rol yönetimi, fakülte ve bölümler, yeni etkinlik |
+| Yönetici | `/panel/kullanicilar`, `/panel/fakulteler`, `/panel/denetim`, `/panel/yonetim` | Kullanıcı/rol yönetimi, fakülte ve bölümler, sistem geneli işlem kayıtları, yeni etkinlik |
 
 ## Kurulum (geliştirme)
 
@@ -90,7 +90,7 @@ Gizli değerler yalnızca ortam değişkenlerinde tutulur; `.env*` dosyaları de
 1. PostgreSQL oluşturun (ör. Neon) ve `DATABASE_URL`'i alın.
 2. Depoyu Vercel'e bağlayın; yukarıdaki değişkenleri **Production** ortamına girin (`STORAGE_DRIVER=db` dahil).
 3. Build komutu: `prisma migrate deploy && next build`.
-4. `vercel.json` cron'u `/api/cron`'u günde bir çağırır; 10 dakikalık sıklık için `.github/workflows/cron.yml` kullanılır (repo secret: `APP_URL`, `CRON_SECRET`; repo değişkeni `CRON_ENABLED=true`).
+4. `vercel.json` cron'u `/api/cron`'u günde bir çağırır; ayrıca panel ve etkinlik sayfası ziyaretleri aynı işleri en çok 10 dakikada bir tetikler. Ziyaret olmasa da 10 dakikalık sıklık isteniyorsa `.github/workflows/cron.yml` kullanılır (repo secret: `APP_URL`, `CRON_SECRET`; repo değişkeni `CRON_ENABLED=true`).
 5. İlk kurulumda bir kez `npm run db:seed` (veya yalnızca yönetici hesabı) çalıştırın.
 
 Örnek veriyi canlıya elle yüklemek için GitHub’da Actions › **Demo verisi yükle (elle)** iş akışı vardır (repo secret: `PROD_DATABASE_URL`, `SEED_DEMO_PASSWORD`). Demo hesaplarını ve örnek etkinlikleri sıfırlar.

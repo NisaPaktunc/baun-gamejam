@@ -83,7 +83,7 @@ Kontenjanlar, öncelikler, devam eşiği, QR süresi, yaratıcı girdi türleri,
 
 ## Uzun işlemler ve harici servisler
 
-- E-posta, davet süresi, planlı duyuru ve hatırlatmalar istekte değil `/api/cron` üzerinden çalışır.
+- E-posta, davet süresi, planlı duyuru ve hatırlatmalar isteği bekletmez: `/api/cron` veya sayfa yanıtı gönderildikten sonra `runDueJobs` (`src/modules/maintenance/jobs.service.ts`) çalıştırır. Veritabanı sayacı ziyaretle tetiklenen çalışmayı 10 dakikada bire sınırlar; işler yinelenebilir olduğundan ikisi çakışsa da çift bildirim oluşmaz.
 - GitHub API 5 sn zaman aşımlı; hata durumunda `null` döner, akış devam eder.
 - SMTP hatasında üstel geri çekilme, 5 denemede `FAILED`, panelden yeniden kuyruk.
 

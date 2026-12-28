@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const hours = z.number().int().min(0).max(168);
+
 /** Event.settings — kodda sabit tutulmayan tüm etkinlik kuralları (Gereksinim 20). */
 export const eventSettingsSchema = z
   .object({
@@ -41,6 +43,14 @@ export const eventSettingsSchema = z
       participantMinAttendancePercent: z.number().min(0).max(100),
       requireSubmission: z.boolean(),
     }),
+    /** Son tarihten kaç saat önce hatırlatılacağı; 0 kapatır. Eski etkinlik kayıtlarında bulunmayabilir. */
+    reminders: z.object({
+      applicationHours: hours.default(24),
+      invitationHours: hours.default(24),
+      trainingHours: hours.default(24),
+      submissionHours: hours.default(6),
+      juryHours: hours.default(48),
+    }).prefault({}),
   })
   .superRefine((s, ctx) => {
     const { count, programmersPerTeam: p, designersPerTeam: d } = s.teams;
@@ -73,4 +83,5 @@ export const defaultEventSettings: EventSettings = {
   ],
   teams: { count: 8, programmersPerTeam: 2, designersPerTeam: 1 },
   certificates: { participantMinAttendancePercent: 70, requireSubmission: true },
+  reminders: { applicationHours: 24, invitationHours: 24, trainingHours: 24, submissionHours: 6, juryHours: 48 },
 };

@@ -84,6 +84,12 @@ async function Content({ params, searchParams }: { params: Promise<{ slug: strin
             <Num name="certificates.participantMinAttendancePercent" label="Asgari devam %" value={s.certificates.participantMinAttendancePercent} max={100} />
             <label className="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="certificates.requireSubmission" defaultChecked={s.certificates.requireSubmission} className="accent-lime" /> Oyun teslimi şart</label>
           </div></Fold>
+          <Fold title="Hatırlatmalar"><div className="grid gap-3 sm:grid-cols-2">
+            <p className="text-sm text-muted sm:col-span-2">Son tarihten kaç saat önce bildirim ve e-posta gitsin? 0 yazarsan o hatırlatma kapanır.</p>
+            <Num name="reminders.applicationHours" label="Başvuru son tarihi" value={s.reminders.applicationHours} max={168} /><Num name="reminders.invitationHours" label="Katılım onayı" value={s.reminders.invitationHours} max={168} />
+            <Num name="reminders.trainingHours" label="Eğitim başlangıcı" value={s.reminders.trainingHours} max={168} /><Num name="reminders.submissionHours" label="Oyun teslimi" value={s.reminders.submissionHours} max={168} />
+            <Num name="reminders.juryHours" label="Jüri değerlendirmesi" value={s.reminders.juryHours} max={168} />
+          </div></Fold>
         </MiniForm>
       </Panel>
       </>}

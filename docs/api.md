@@ -28,9 +28,14 @@ Hatalar `{ "error": "…" }` gövdesi ve uygun durum koduyla döner: 401 giriş 
 | `createAnnouncement` | Etkinlik/rol bazlı duyuru; publishAt ile planlanabilir. Global duyuru yalnızca sistem yöneticisi. |
 | `deliverAnnouncements` | Zamanı gelen duyuruları hedef kitleye uygulama içi (ve isteğe bağlı e-posta) bildirim olarak dağıtır. Tekrar teslim yok. |
 | `myAnnouncements` | Kullanıcının rollerine ve etkinliklerine uyan yayınlanmış duyurular. |
-| `sendReminders` | Hatırlatmalar: süresi yaklaşan davet, teslim ve jüri değerlendirmesi. Aynı tür bildirim 24 saatte bir gider. |
 | `getAnnouncement` | — |
 | `eventAnnouncements` | Organizatör listesi: etkinliğin tüm duyuruları (zamanlanmışlar dahil). |
+
+### `modules/announce/reminders.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `sendReminders` | Süresi yaklaşan başvuru, davet, eğitim, oyun teslimi ve jüri değerlendirmesi. Süreler etkinlik ayarındadır; 0 kapatır. |
 
 ### `modules/application/application.service.ts`
 
@@ -274,6 +279,13 @@ Hatalar `{ "error": "…" }` gövdesi ve uygun durum koduyla döner: 401 giriş 
 | `juryCriteriaFor` | — |
 | `addAwardCategory` | Çoklu ödül: etkinliğe yeni ödül kategorisi. |
 
+### `modules/maintenance/jobs.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `runJobs` | Tüm zamanlanmış işler; hepsi yinelenebilir. Bir işin hatası diğerlerini durdurmaz. |
+| `runDueJobs` | Site ziyaretiyle tetiklenir: barındırmanın günde bir çalışan cron'unu beklemeden, en çok 10 dakikada bir. Sıra veritabanı sayacıyla alınır; birden çok sunucu kopyasında da aynı aralıkta tek kopya çalıştırır. |
+
 ### `modules/maintenance/retention.service.ts`
 
 | Fonksiyon | Açıklama |
@@ -345,6 +357,12 @@ Hatalar `{ "error": "…" }` gövdesi ve uygun durum koduyla döner: 401 giriş 
 | `assertPlayableBuild` | Teslim anında kontrol: paket açılabiliyor mu, kökünde (ya da tek klasöründe) index.html var mı? |
 | `loadBuild` | — |
 
+### `modules/report/audit-log.service.ts`
+
+| Fonksiyon | Açıklama |
+|---|---|
+| `systemAuditLog` | Sistem geneli denetim kaydı: giriş, şifre ve rol işlemleri dahil. Yalnızca sistem yöneticisi. |
+
 ### `modules/report/report-pdf.ts`
 
 | Fonksiyon | Açıklama |
@@ -355,6 +373,7 @@ Hatalar `{ "error": "…" }` gövdesi ve uygun durum koduyla döner: 401 giriş 
 
 | Fonksiyon | Açıklama |
 |---|---|
+| `applicationFilter` | Rapor filtresi: geçersiz değer yok sayılır. Ekran, CSV ve PDF aynı filtreyi kullanır. |
 | `eventDashboard` | Etkinlik paneli: başvuru dağılımları, tekrar başvuru, devam, eğitim saati, hakediş, teslim, jüri ilerlemesi. |
 | `yearComparison` | Yıllar arası karşılaştırma: yönetici tüm etkinlikleri, organizatör yalnızca rapor yetkisi olduğu etkinlikleri görür. |
 | `dashboardCsv` | — |
@@ -386,6 +405,7 @@ Hatalar `{ "error": "…" }` gövdesi ve uygun durum koduyla döner: 401 giriş 
 | `removeParticipant` | Katılımcı ayrıldığında: takımdan çıkarılır ve etkinlik katılımcı rolü kaldırılır. Takım alanı yetkisi üyelikten türediği için erişim anında kesilir (kabul testi 12). |
 | `assertTeamAccess` | Takım alanı erişimi: üye, organizatör veya etkinliğin eğitmenleri (destek için). |
 | `updateTeamProfile` | — |
+| `assignWorkspace` | Organizatör takıma çalışma alanı ayırır (boş bırakılırsa kaldırır); aynı alan iki takıma verilemez, takım bilgilendirilir. |
 | `myTeam` | — |
 | `generationHistory` | — |
 | `myActiveTeamId` | Kullanıcının yayındaki etkinlikteki takımı (yoksa null). Hedef kullanıcı istemciden alınmaz. |

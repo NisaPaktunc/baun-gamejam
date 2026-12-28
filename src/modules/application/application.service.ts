@@ -1,3 +1,4 @@
+import { applicationFilter } from "@/modules/report/report.service";
 import { Prisma, type Category } from "@/generated/prisma/client";
 import { fetchGithubSnapshot } from "./github";
 import { db } from "@/lib/db";
@@ -435,10 +436,10 @@ export async function expireInvitations(now = new Date()) {
 }
 
 /** CSV dışa aktarma; formül enjeksiyonuna karşı hücreler kaçışlanır. */
-export async function exportApplicationsCsv(p: Principal | null, eventId: string) {
+export async function exportApplicationsCsv(p: Principal | null, eventId: string, filter?: unknown) {
   authorize(p, "application.review", eventId);
   const rows = await db.application.findMany({
-    where: { eventId },
+    where: { eventId, ...applicationFilter(filter) },
     orderBy: [{ category: "asc" }, { finalScore: { sort: "desc", nulls: "last" } }],
     select: { fullName: true, studentNo: true, email: true, grade: true, gpa: true, category: true, status: true, isReserve: true, finalScore: true, department: { select: { name: true, faculty: { select: { name: true } } } } },
   });

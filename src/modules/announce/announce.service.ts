@@ -54,31 +54,6 @@ export async function myAnnouncements(p: Principal | null) {
   return db.announcement.findMany({ where: { publishAt: { lte: new Date() }, OR: or }, orderBy: { publishAt: "desc" }, take: 50, select: { id: true, title: true, body: true, publishAt: true, eventId: true } });
 }
 
-/** Hatırlatmalar: süresi yaklaşan davet, teslim ve jüri değerlendirmesi. Aynı tür bildirim 24 saatte bir gider. */
-export async function sendReminders(now = new Date()) {
-  const soon = (h: number) => new Date(now.getTime() + h * 3600_000);
-  const dayAgo = new Date(now.getTime() - 86400_000);
-  const recentlyNotified = async (userId: string, type: string) => !!(await db.notification.findFirst({ where: { userId, type, createdAt: { gt: dayAgo } } }));
-  let sent = 0;
-  const send = async (userId: string, type: string, title: string, body: string, link: string) => {
-    if (await recentlyNotified(userId, type)) return;
-    await db.$transaction((tx) => notifyUsers(tx, [userId], { type, title, body, link }));
-    sent++;
-  };
-  for (const inv of await db.invitation.findMany({ where: { status: "PENDING", deadline: { gt: now, lt: soon(24) } }, select: { application: { select: { userId: true } } } }))
-    await send(inv.application.userId, "reminder.invitation", "Katılım onayı bekleniyor", "Katılımınızı onaylamak için son 24 saat.", "/panel/basvurularim");
-  for (const jt of await db.jamTheme.findMany({ where: { OR: [{ submissionEnd: { gt: now, lt: soon(6) }, extendedUntil: null }, { extendedUntil: { gt: now, lt: soon(6) } }] }, select: { eventId: true } })) {
-    const members = await db.teamMember.findMany({ where: { eventId: jt.eventId, team: { OR: [{ game: null }, { game: { versions: { none: {} } } }] } }, select: { userId: true } });
-    for (const m of members) await send(m.userId, "reminder.submission", "Teslim süresi yaklaşıyor", "Takımınız henüz oyun teslim etmedi.", "/panel/takim?sekme=oyun");
-  }
-  const juryRoles = await db.roleAssignment.findMany({ where: { role: "JURY", event: { phases: { some: { type: "RESULTS", startsAt: { gt: now, lt: soon(48) } } } } }, select: { userId: true, eventId: true } });
-  for (const j of juryRoles) {
-    const missing = await db.game.count({ where: { eventId: j.eventId!, finalVersionId: { not: null }, evaluations: { none: { juryId: j.userId, status: "SUBMITTED" } } } });
-    if (missing) await send(j.userId, "reminder.jury", "Değerlendirme bekleniyor", `${missing} oyun değerlendirmenizi bekliyor.`, "/panel/juri");
-  }
-  return sent;
-}
-
 export async function getAnnouncement(p: Principal | null, id: string) {
   const list = await myAnnouncements(p);
   const a = list.find((x) => x.id === id);
