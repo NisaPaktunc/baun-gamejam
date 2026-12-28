@@ -17,20 +17,20 @@ Servisler `src/modules/` altındadır. Organizatör ekranları `/panel/yonetim/[
 | 07 | Hakediş | `training/payout` | `hakedis`, `/panel/egitim` | `training` |
 | 08 | Yoklama | `training/attendance` | `/panel/egitim/[id]`, `/yoklama` | `training`, uçtan uca QR akışı |
 | 09 | Yaratıcı girdiler | `team/creative` | `/panel/kamp` | `jam` |
-| 10 | Takım oluşturma | `team` | `takimlar`, `/panel/takim` | `unit/team-builder`, `jam` |
+| 10 | Takım oluşturma | `team` | `takimlar`, `/panel/takim` | `unit/team-builder`, `jam`, `gaps` |
 | 11 | Game Jam süreci | `jam` | `jam`, `/panel/takim` | `jam` |
 | 12 | Teslim ve yayın | `jam/game`, `play` | `/panel/takim`, `sonuclar`, `/oyun/[slug]` | `jam`, `unit/play`, `community` |
 | 13 | Jüri ve oylama | `jury` | `/panel/juri`, `sonuclar`, `/oyun/[slug]` | `jam` |
-| 14 | Duyuru ve bildirim | `announce`, `notify` | `duyurular`, `/panel/bildirimler` | `community`, `delivery` |
+| 14 | Duyuru ve bildirim | `announce`, `notify` | `duyurular`, `ayarlar` (hatırlatma saatleri), `/panel/bildirimler` | `community`, `delivery`, `gaps` |
 | 15 | Medya | `media` | `/galeri`, `/galeri/duvar/[slug]`, `medya` | `community` |
 | 16 | Sertifika | `certificate` | `sonuclar`, `/panel/sertifikalar`, `/belge-dogrula/[seri]` | `community` |
-| 17 | Sponsor ve bütçe | `budget`, `event` | `butce`, `ayarlar` | `community` |
+| 17 | Sponsor ve bütçe | `budget`, `event` | `butce`, `ayarlar`, `takimlar` (çalışma alanı) | `community`, `gaps` |
 | 18 | Arşiv | `archive` | `/etkinlikler`, `/etkinlik/[slug]` | `community` |
-| 19 | İstatistik ve rapor | `report` | Özet, `/panel/yonetim` | `delivery`, `demo-screens` |
+| 19 | İstatistik ve rapor | `report` | Özet (filtreli rapor, CSV, PDF), `/panel/yonetim` | `delivery`, `demo-screens`, `gaps` |
 | 20 | Yapılandırma | `event/settings.schema.ts` | `ayarlar`, `egitim-juri` | `unit/event-settings`, `event` |
 | 21 | Mimari ve veritabanı | | [mimari](architecture.md), [ER](er-diagram.md), [yedekleme](backup.md) | `db-constraints` |
 | 22 | Kimlik ve yetki | `auth` | [yetki matrisi](authorization-matrix.md) | `auth`, `authz` |
-| 23 | Web ve API güvenliği | `src/lib/`, `next.config.ts` | [güvenlik raporu](security-report.md) | [güvenlik kontrolleri](security-checks.md) |
+| 23 | Web ve API güvenliği | `src/lib/`, `next.config.ts` | `denetim`, `/panel/denetim`, [güvenlik raporu](security-report.md) | [güvenlik kontrolleri](security-checks.md) |
 | 24 | Dosya ve kişisel veri | `files`, `maintenance` | [güvenlik raporu](security-report.md), [saklama](limitations.md#veri-saklama) | `unit/files`, `storage`, `upload`, `delivery` |
 | 25 | Arayüz, performans, test | | [performans](performance.md), [test raporu](test-report.md) | `tests/e2e` |
 | 26 | Kabul testleri | | [kabul testleri](acceptance-tests.md) | 24 maddenin tamamı |

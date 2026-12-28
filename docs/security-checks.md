@@ -1,8 +1,8 @@
 # Çalışan uygulamada güvenlik kontrolleri
 
-Üretim: 2026-12-26T19:08:02.909Z · Komut: `node scripts/security-check.mjs`
+Üretim: 2026-12-28T06:26:37.686Z · Komut: `node scripts/security-check.mjs`
 
-**Sonuç:** 28/28 kontrol geçti, 0 başarısız
+**Sonuç:** 29/29 kontrol geçti, 0 başarısız
 
 Yerel üretim derlemesine (`next build` + `next start`) ve sentetik demo verisine karşı gerçek HTTP istekleriyle yapılır. “Kontrol” satırları, engelin herkese değil yalnızca yetkisize uygulandığını gösterir.
 
@@ -23,6 +23,7 @@ Yerel üretim derlemesine (`next build` + `next start`) ve sentetik demo verisin
 | Yetki | Öğrenci transkripti, organizatör (kontrol): 200 | ✅ | HTTP 200 |
 | Yetki | Başkasının belge PDF'i, oturumsuz: reddedilir | ✅ | HTTP 401 |
 | Yetki | Başkasının belge PDF'i, başka katılımcı: reddedilir | ✅ | HTTP 404 |
+| Yetki | Sistem geneli denetim kaydı katılımcıya, eğitmene ve organizatöre kapalı; yöneticiye açık (kontrol) | ✅ | kapalı, kapalı, kapalı, açık |
 | Yetki | `/api/cron` anahtarsız ve yanlış anahtarla reddedilir | ✅ | 401, 401 |
 | Hata yönetimi | Biçimi bozuk kimlik sunucu hatası üretmez | ✅ | HTTP 422 |
 | Dosya | Özel dosya `attachment`, `no-store` ve `sandbox` politikasıyla iner | ✅ | üç başlık da var |
@@ -35,4 +36,4 @@ Yerel üretim derlemesine (`next build` + `next start`) ve sentetik demo verisin
 | Oyun izolasyonu | Değiştirilmiş imza ve üst dizine çıkan yol reddedilir | ✅ | 404, 404 |
 | Başlıklar | CSP, HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy | ✅ | tamamı var |
 | Başlıklar | Sunucu teknolojisi `X-Powered-By` ile açıklanmıyor | ✅ | başlık yok |
-| Gizli bilgi | Tarayıcıya giden dosyalarda gizli anahtar veya adı yok | ✅ | 38 dosya tarandı |
+| Gizli bilgi | Tarayıcıya giden dosyalarda gizli anahtar veya adı yok | ✅ | 39 dosya tarandı |
