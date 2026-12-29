@@ -3,6 +3,8 @@ import { createMailer, type Mailer } from "./mailer";
 import { DEFAULT_TEMPLATES, render } from "./templates";
 
 const MAX_ATTEMPTS = 5;
+/** Sentetik demo hesapları (prisma/seed.ts) gerçek posta kutusu değildir. */
+const DEMO_PREFIX = "demo-";
 
 /**
  * Kuyruktaki e-postaları gönderir. FOR UPDATE SKIP LOCKED: paralel worker'lar aynı e-postayı iki kez almaz.
@@ -11,6 +13,8 @@ const MAX_ATTEMPTS = 5;
 export async function processOutbox(mailer: Mailer | null = createMailer(), batch = 20) {
   // Üretimde SMTP tanımlı değilse e-postalar "gönderildi" sayılmaz; tanımlanana kadar kuyrukta bekler.
   if (!mailer) return { sent: 0, failed: 0 };
+  // Demo adreslerine gönderilirse sunucu "böyle bir kullanıcı yok" iadesiyle dolar; kuyruktan düşürülür.
+  await db.emailOutbox.deleteMany({ where: { status: "PENDING", toEmail: { startsWith: DEMO_PREFIX } } });
   const jobs = await db.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "EmailOutbox" WHERE status = 'PENDING' AND "sendAfter" <= now()

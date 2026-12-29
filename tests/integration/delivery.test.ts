@@ -152,6 +152,16 @@ describe("e-posta kuyruğu ve şablonlar", () => {
     expect(st.errors[0].toEmail).toContain("…@");
     expect(await retryFailedEmails(org, eventId)).toBe(1);
   });
+
+  it("demo hesaplarının uydurma adreslerine e-posta gönderilmez", async () => {
+    const real = `${uid()}@ogr.balikesir.edu.tr`, demo = `demo-${uid()}@ogr.balikesir.edu.tr`;
+    await db.emailOutbox.createMany({ data: [real, demo].map((toEmail) => ({ toEmail, templateKey: "application.received", payload: { name: "A", event: "E", url: "http://x" }, eventId })) });
+    const sent: string[] = [];
+    await processOutbox({ send: async (m) => void sent.push(m.to) }, 50);
+    expect(sent).toContain(real);
+    expect(sent).not.toContain(demo);
+    expect(await db.emailOutbox.count({ where: { toEmail: demo } })).toBe(0);
+  });
 });
 
 describe("belgeler ve rapor", () => {
